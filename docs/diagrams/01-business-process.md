@@ -9,14 +9,17 @@ Last reviewed: 2026-11-28 · commit `63984c8`
 ```mermaid
 flowchart LR
   V["Visitor opens the site"] --> PASTE["paste HTML snapshot, sample shown first"]
+  PASTE -->|"box empty or spaces only"| BLANK["No HTML yet: nothing scored, no Copy button"]
   PASTE --> INS["lib/seo.ts inspect: 6 regex-level checks"]
-  INS --> SCORE["score = share of passed checks, rows update as you type"]
+  INS --> SCORE["score = passed share of the applicable checks (image alt skipped when no images), rows update as you type"]
   SCORE --> COPY["Copy report as text"]
   COPY -->|"clipboard refused"| MAN["manual-copy box"]
   SCORE --> RST["Reset sample"]
+  BLANK --> RST
   AG["Caller POST /api/mcp"] --> MCP["JSON-RPC: analyze_html, get_sample"]
   MCP -->|"html not a string or over 200000 chars: -32602"| ERR["JSON-RPC error"]
   MCP --> INS
+  MCP --> RES["JSON-RPC result: report, plus sample HTML for get_sample; not shown on the page"]
   ERRS["Browser or server error"] --> SEN["Sentry, errors only, only when NEXT_PUBLIC_SENTRY_DSN is set"]
   DEV["Push to main"] --> CI["CI: shared ci-node + security workflows"]
   DEV --> VG["Vercel Git deploy on push to main"] --> LIVE["Live site"]
@@ -24,7 +27,7 @@ flowchart LR
 
 Sources: `lib/seo.ts`, `app/api/mcp/route.ts`, `lib/sentry.ts`, `next.config.ts`, `.github/workflows/ci.yml`, `README.md`, `PRODUCT.md`
 
-ข้อเท็จจริงจากโค้ด: ช่อง URL เป็นแค่ label ไม่ถูก fetch; ไม่มี tool crawl ใน MCP; `/more-projects` เป็น 308 ไป `https://bookchaowalit.com/`; กล่อง manual-copy เมื่อ clipboard ถูกปฏิเสธอ้างจาก `PRODUCT.md` [ต้องยืนยัน กับ `app/page.tsx`]
+ข้อเท็จจริงจากโค้ด: ช่อง URL เป็นแค่ label ไม่ถูก fetch; ไม่มี tool crawl ใน MCP; `/more-projects` เป็น 308 ไป `https://bookchaowalit.com/`; กล่อง manual-copy เมื่อ clipboard ถูกปฏิเสธตรวจกับ `app/page.tsx` แล้ว
 
 ## To-Be
 
