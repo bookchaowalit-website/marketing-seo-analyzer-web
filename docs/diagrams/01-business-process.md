@@ -38,9 +38,9 @@ Sources: `lib/seo.ts`, `app/api/mcp/route.ts`, `lib/sentry.ts`, `next.config.ts`
 | ID | As-Is → To-Be | Status | Owner | Evidence |
 |---|---|---|---|---|
 | G1 | ไม่มี To-Be ของกระบวนการ (เช่น เช็ค Open Graph, structured data หรือ fetch URL) → owner กำหนดหรือยืนยันว่าคงขอบเขตหกข้อ | decide | owner | `PRODUCT.md` §What does not work |
-| G2 | Vercel Git deploy ต่อกับ repo นี้แล้ว (push ไป main deploy) | done | owner | `PRODUCT.md` §Live URL and deploy state (owner action D9 done) |
+| G2 | Vercel Git deploy ต่อกับ repo นี้แล้ว (push ไป main deploy) | done | owner | `PRODUCT.md` §Live URL and deploy state (owner action D9 done); Vercel API 2026-11-28: project `bookchaowalit-seo-analyzer-frontend` Git link → `bookchaowalit-website/marketing-seo-analyzer-web`, production branch `main` |
 
 ## Open questions
 
 - Known limits ใน `PRODUCT.md` (สถานะ copy ซ้อนกัน, title ยาวไม่ตัดบรรทัด, input 15px ซูมบน Safari) เป็นข้อบกพร่องที่ยังไม่แก้
-- ผลการ deploy ตรวจจาก `PRODUCT.md` (2026-11-16) ไม่ได้ตรวจสดเอง [ต้องยืนยัน]
+- ไม่มีคำถามค้างเรื่อง deploy: production = main HEAD 0c609ef ผ่าน Vercel Git (ตรวจกับ Vercel API 2026-11-28)
