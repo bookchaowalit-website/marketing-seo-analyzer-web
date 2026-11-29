@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { socialCard } from "../lib/social-card";
 
 // The font variables sit on <html>: the Dashboard shell tokens live on :root and read them from there.
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+const SOCIAL_CARD = socialCard("https://seo-analyzer.bookchaowalit.com");
+
 export const metadata: Metadata = {
   title: "SEO Check | Bookchaowalit",
   description: "Paste an HTML snapshot and read six basic on-page SEO checks. Runs in the browser, no crawl.",
+  openGraph: { type: "website", url: "/", title: "SEO Check | Bookchaowalit", description: "Paste an HTML snapshot and read six basic on-page SEO checks. Runs in the browser, no crawl.", ...SOCIAL_CARD.openGraph },
+  twitter: SOCIAL_CARD.twitter,
   authors: [{ name: "Bookchaowalit", url: "https://bookchaowalit.com" }],
   metadataBase: new URL("https://seo-analyzer.bookchaowalit.com"),
   robots: { index: true, follow: true },

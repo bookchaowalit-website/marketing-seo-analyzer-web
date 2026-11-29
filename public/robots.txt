@@ -21,4 +21,4 @@ Disallow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://bookchaowalit.com/sitemap.xml
+Sitemap: https://seo-analyzer.bookchaowalit.com/sitemap.xml
