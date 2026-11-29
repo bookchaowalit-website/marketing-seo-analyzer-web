@@ -3,7 +3,7 @@
 Paste an HTML snapshot and get six basic SEO checks (title, title length, meta description, h1, image alt, links) with a score. It does not fetch or crawl anything.
 Built on the Dashboard shell (see `DASHBOARD.md`).
 
-Live: https://seo-analyzer.bookchaowalit.com (Vercel Git deploy: a push to `main` deploys).
+Live: https://seo-analyzer.bookchaowalit.com (Vercel Git deploy: a push to `main` starts a production deploy).
 
 ## What it does not do
 

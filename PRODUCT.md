@@ -36,8 +36,7 @@ A portfolio visitor who wants a quick sanity check of a page snapshot.
 ## Live URL and deploy state
 
 - Live: https://seo-analyzer.bookchaowalit.com (HTTP 200 on 2026-11-16, Dashboard shell).
-- Vercel Git deploy is connected to `bookchaowalit-website/marketing-seo-analyzer-web` (owner action D9 is done): a push to `main`
-  deploys. Last production deploy: 2026-11-16, Git, commit 81548b6 (Dashboard shell move), Vercel status success.
+- The Vercel project `bookchaowalit-seo-analyzer-frontend` is Git-linked to this repository (production branch `main`), so a push to `main` starts a production deploy (production updates once the build succeeds) (verified 2026-11-28 via the Vercel API). Production was at commit 0c609ef (main HEAD, deployed via Vercel Git) on that date.
 - `NEXT_PUBLIC_SENTRY_DSN` is set on the Vercel project (Sentry project `marketing-seo-analyzer-web`, org `personal-yu0`).
 
 ## Boundaries
