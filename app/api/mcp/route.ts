@@ -11,7 +11,7 @@ const MAX_HTML = 200_000;
 const TOOLS = [
   {
     name: "analyze_html",
-    description: "Run the six basic checks (title, title length, meta description, h1, image alt, links) on an HTML snapshot",
+    description: "Run the eight basic checks (title, title length, meta description, h1, h1 text, image alt, alt text, links) on an HTML snapshot; failing checks carry a fix tip",
     inputSchema: { type: "object", properties: { html: { type: "string", maxLength: MAX_HTML } }, required: ["html"] },
   },
   { name: "get_sample", description: "The sample snapshot the page starts with, and its report", inputSchema: { type: "object", properties: {} } },

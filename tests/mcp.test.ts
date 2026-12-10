@@ -15,14 +15,15 @@ describe("MCP route", () => {
   it("analyze_html runs the page's checks on the given snapshot", async () => {
     const html = "<title>Short</title><h1><span>Hi</span></h1>";
     const { result } = await (await rpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "analyze_html", arguments: { html } } })).json();
-    expect(result.score).toBe(40);
+    // Six applicable checks, two passing (title present, h1 present): 33.
+    expect(result.score).toBe(33);
     expect(result.checks.find((c: { name: string }) => c.name === "H1 present").detail).toBe("Hi");
   });
 
-  it("get_sample returns the starting snapshot and its 100 score", async () => {
+  it("get_sample returns the starting snapshot and its 75 score (two real weaknesses, not a perfect sample)", async () => {
     const { result } = await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_sample" } })).json();
     expect(result.html).toContain("<title>");
-    expect(result.report.score).toBe(100);
+    expect(result.report.score).toBe(75);
   });
 
   it("rejects a missing or oversized html argument", async () => {
