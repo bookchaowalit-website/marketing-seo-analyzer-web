@@ -11,8 +11,8 @@ const SOCIAL_CARD = socialCard("https://seo-analyzer.bookchaowalit.com");
 
 export const metadata: Metadata = {
   title: "SEO Check | Bookchaowalit",
-  description: "Paste an HTML snapshot and read six basic on-page SEO checks. Runs in the browser, no crawl.",
-  openGraph: { type: "website", url: "/", title: "SEO Check | Bookchaowalit", description: "Paste an HTML snapshot and read six basic on-page SEO checks. Runs in the browser, no crawl.", ...SOCIAL_CARD.openGraph },
+  description: "Paste an HTML snapshot and read eight basic on-page SEO checks. Runs in the browser, no crawl.",
+  openGraph: { type: "website", url: "/", title: "SEO Check | Bookchaowalit", description: "Paste an HTML snapshot and read eight basic on-page SEO checks. Runs in the browser, no crawl.", ...SOCIAL_CARD.openGraph },
   twitter: SOCIAL_CARD.twitter,
   authors: [{ name: "Bookchaowalit", url: "https://bookchaowalit.com" }],
   metadataBase: new URL("https://seo-analyzer.bookchaowalit.com"),

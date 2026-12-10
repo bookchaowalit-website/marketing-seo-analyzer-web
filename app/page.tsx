@@ -43,7 +43,7 @@ export default function Home() {
         <div className="ds-head">
           <div>
             <h1>On-page SEO</h1>
-            <p>Six checks on the HTML you paste <Pill tone="grey">No crawl</Pill>{isSample ? <> <Pill tone="grey">Sample data</Pill></> : null}</p>
+            <p>Eight checks on the HTML you paste <Pill tone="grey">No crawl</Pill>{isSample ? <> <Pill tone="grey">Sample data</Pill></> : null}</p>
           </div>
         </div>
 
@@ -53,7 +53,26 @@ export default function Home() {
           <Stat label="Snapshot" value={html.length.toLocaleString("en-US")} unit="chars" note="updates as you type" />
         </ul>
 
-        <div className="ds-grid">
+        <div className="ds-grid ds-grid-narrow-first">
+          <section className="ds-panel" aria-labelledby="source-heading">
+            <div className="ds-panel-head">
+              <div>
+                <h2 id="source-heading">Snapshot</h2>
+                <p>Paste the page&apos;s HTML; the URL only goes in the report</p>
+              </div>
+              <button type="button" className="ds-plain" onClick={reset}>Reset sample</button>
+            </div>
+            <div className="ds-form">
+              <label className="ds-field">Page URL (for the report only)
+                <input className="ds-input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" autoComplete="off" />
+              </label>
+              <label className="ds-field">HTML
+                <textarea className="ds-input" value={html} onChange={(event) => setHtml(event.target.value)} spellCheck={false} />
+              </label>
+              {/* On a phone the results sit below this box: jump (and move focus) down to them. */}
+              <a className="ds-plain" href="#checks-heading" style={{ justifySelf: "start" }}>View results</a>
+            </div>
+          </section>
           <section className="ds-panel" aria-labelledby="checks-heading">
             {blank ? (
               <>
@@ -65,7 +84,7 @@ export default function Home() {
                 </div>
                 <p className="ds-callout" role="status">
                   <strong>Paste a page&apos;s HTML to check it</strong>
-                  <span>The six checks and the score appear here once the HTML box has something in it.</span>
+                  <span>The eight checks and the score appear here once the HTML box has something in it.</span>
                 </p>
               </>
             ) : (
@@ -82,6 +101,7 @@ export default function Home() {
                     <li key={check.name} className="ds-row">
                       <span className="ds-row-name">{check.name}</span>
                       <span className="ds-row-detail">{check.detail}</span>
+                      {check.applicable && !check.ok && check.tip ? <span className="ds-row-detail">Fix: {check.tip}</span> : null}
                       <span className="ds-row-value">{check.applicable ? <Pill tone={check.ok ? "green" : "red"}>{check.ok ? "Pass" : "Fail"}</Pill> : <Pill tone="grey">N/A</Pill>}</span>
                     </li>
                   ))}
@@ -97,25 +117,6 @@ export default function Home() {
                 ) : null}
               </>
             )}
-          </section>
-          <section className="ds-panel" aria-labelledby="source-heading">
-            <div className="ds-panel-head">
-              <div>
-                <h2 id="source-heading">Snapshot</h2>
-                <p>Paste the page&apos;s HTML; the URL only goes in the report</p>
-              </div>
-              <button type="button" className="ds-plain" onClick={reset}>Reset sample</button>
-            </div>
-            <div className="ds-form">
-              <label className="ds-field">Page URL (for the report only)
-                <input className="ds-input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" autoComplete="off" />
-              </label>
-              <label className="ds-field">HTML
-                <textarea className="ds-input" value={html} onChange={(event) => setHtml(event.target.value)} spellCheck={false} />
-              </label>
-              {/* On a phone the results sit above this box: jump (and move focus) back to them. */}
-              <a className="ds-plain" href="#checks-heading" style={{ justifySelf: "start" }}>View results</a>
-            </div>
           </section>
 
         </div>

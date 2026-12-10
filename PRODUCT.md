@@ -5,7 +5,7 @@
 
 ## What it is
 
-A client-only page that runs six basic checks on HTML you paste in: title present, title length 30–60, meta description of 50+ characters, an h1, alt on every image, at least one link. It never fetches or crawls a URL; the URL field is a label.
+A client-only page that runs eight basic checks on HTML you paste in: title present, title length 30–60, meta description of 50+ characters, an h1, an h1 of 3+ words (10+ characters, not a placeholder), alt on every image, descriptive alt text where alt is present (an empty alt is accepted as decorative; 1–2 characters or a generic word like "image" fails; a missing alt fails the alt check), at least one link. Each failing check shows a fix tip. It never fetches or crawls a URL; the URL field is a label.
 
 ## Who it is for
 
@@ -13,7 +13,7 @@ A portfolio visitor who wants a quick sanity check of a page snapshot.
 
 ## What works today
 
-1. Paste HTML; the score (share of passed checks) and each check update as you type.
+1. Paste HTML; the score (share of passed checks) and each check update as you type. The built-in sample scores 75 (two real weaknesses), not 100.
 2. Attributes are read in any order and quote style (an apostrophe inside a double-quoted description is kept), an h1 counts even when its text is inside nested elements, and only a real `alt` attribute counts as alt text.
 3. Copy the report as text, or reset the sample.
 4. `/api/mcp` answers JSON-RPC with `analyze_html` (the same checks on HTML in the request, up to 200,000 characters) and `get_sample`; there is no crawl tool, and unknown tools and methods get JSON-RPC errors.

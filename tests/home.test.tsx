@@ -35,21 +35,24 @@ afterEach(() => {
 describe("SEO check page", () => {
   it("opens on the sample with a full score and every check passing", () => {
     expect(host.querySelector("h1")?.textContent).toBe("On-page SEO");
-    expect(stats()).toEqual(["Score100/ 100Healthy signal, sample HTML", "Checks passed6 / 6nothing to fix", `Snapshot${SAMPLE.length}charsupdates as you type`]);
+    expect(stats()).toEqual(["Score75/ 100Needs attention, sample HTML", "Checks passed6 / 82 to fix", `Snapshot${SAMPLE.length}charsupdates as you type`]);
     // The opening score is from demo HTML, so the head and the result both say so.
     expect([...host.querySelectorAll(".ds-head .ds-pill")].map((pill) => pill.textContent)).toEqual(["No crawl", "Sample data"]);
-    expect(host.querySelector("#checks-heading + p")?.textContent).toBe("100 out of 100 · from the sample HTML");
-    expect([...host.querySelectorAll(".ds-row .ds-pill")].every((pill) => pill.textContent === "Pass")).toBe(true);
-    expect(host.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("100 out of 100");
+    expect(host.querySelector("#checks-heading + p")?.textContent).toBe("75 out of 100 · from the sample HTML");
+    // The sample has two real weaknesses, each shown with its fix.
+    const failed = [...host.querySelectorAll(".ds-row")].filter((row) => row.querySelector(".ds-pill")?.textContent === "Fail");
+    expect(failed.map((row) => row.querySelector(".ds-row-name")?.textContent)).toEqual(["Meta description", "Image alt is descriptive"]);
+    expect(failed[1].textContent).toContain("Fix: Describe what each image shows");
+    expect(host.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("75 out of 100");
     expect(host.textContent).toContain("Nothing is sent to the URL");
   });
 
   it("rescores as you type and names the failing checks in words", () => {
     type(textarea(), "<h1>Only a heading</h1>");
-    expect(stats()[0]).toBe("Score20/ 100Incomplete signal");
+    expect(stats()[0]).toBe("Score33/ 100Incomplete signal");
     expect([...host.querySelectorAll(".ds-head .ds-pill")].map((pill) => pill.textContent)).toEqual(["No crawl"]);
-    expect(host.querySelector("#checks-heading + p")?.textContent).toBe("20 out of 100");
-    expect(stats()[1]).toBe("Checks passed1 / 54 to fix, 1 not applicable");
+    expect(host.querySelector("#checks-heading + p")?.textContent).toBe("33 out of 100");
+    expect(stats()[1]).toBe("Checks passed2 / 64 to fix, 2 not applicable");
     const images = [...host.querySelectorAll(".ds-row")].find((row) => row.querySelector(".ds-row-name")?.textContent === "Images have alt");
     expect(images?.querySelector(".ds-row-detail")?.textContent).toBe("no images");
     expect(images?.querySelector(".ds-pill")?.textContent).toBe("N/A");
@@ -65,7 +68,7 @@ describe("SEO check page", () => {
     type(host.querySelector("input") as HTMLInputElement, "https://example.com");
     await press(button("Copy report"));
     // The HTML is still the sample, so the copied text says the score is not for example.com.
-    expect(writeText.mock.calls[0][0]).toMatch(/^https:\/\/example\.com\nSEO snapshot score: 100\/100 \(scored on the built-in sample HTML, not on this URL\)\nPASS Title present/);
+    expect(writeText.mock.calls[0][0]).toMatch(/^https:\/\/example\.com\nSEO snapshot score: 75\/100 \(scored on the built-in sample HTML, not on this URL\)\nPASS Title present/);
     expect(button("Copied")).toBeTruthy();
     expect(host.querySelector('[role="status"]')?.textContent).toBe("Report copied.");
     act(() => { vi.advanceTimersByTime(1500); });
@@ -92,9 +95,10 @@ describe("SEO check page", () => {
     expect(host.querySelector("textarea[readonly]")).toBeNull();
   });
 
-  it("puts the checks before the snapshot form and labels the URL as report-only", () => {
+  it("puts the snapshot form before the results (phones read the paste box first) and labels the URL as report-only", () => {
     const panels = [...host.querySelectorAll(".ds-grid > .ds-panel")].map((panel) => panel.getAttribute("aria-labelledby"));
-    expect(panels).toEqual(["checks-heading", "source-heading"]);
+    expect(panels).toEqual(["source-heading", "checks-heading"]);
+    expect(host.querySelector(".ds-grid")?.classList.contains("ds-grid-narrow-first")).toBe(true);
     expect((host.querySelector("input") as HTMLInputElement).closest("label")?.textContent).toBe("Page URL (for the report only)");
   });
 
@@ -120,6 +124,6 @@ describe("SEO check page", () => {
       expect(button("Copy report")).toBeUndefined();
     }
     type(textarea(), SAMPLE);
-    expect(stats()[0]).toBe("Score100/ 100Healthy signal, sample HTML");
+    expect(stats()[0]).toBe("Score75/ 100Needs attention, sample HTML");
   });
 });
