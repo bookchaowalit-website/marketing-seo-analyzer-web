@@ -2,3 +2,6 @@
 @import "./dashboard-shell.css";
 
 html, body { margin: 0; background: var(--ds-bg); }
+
+/* The way back on the not-found page is a 44px touch target. */
+.ds-back { display: inline-flex; align-items: center; min-height: 44px; }
