@@ -1,0 +1,33 @@
+/* Store check: Thai page on the Dashboard shell. Only what the shell does not have. */
+.sc { --ds-font: var(--font-geist-sans), var(--font-thai), -apple-system, "Segoe UI", sans-serif; }
+.sc .ds-head h1 { line-height: 1.35; letter-spacing: 0; }
+.sc .ds-head p { line-height: 1.6; }
+.sc .ds-row-detail { line-height: 1.6; }
+.sc .ds-input { font-size: 16px; } /* 16px keeps Safari on iPhone from zooming in on the field */
+.sc-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.sc-error { margin: 12px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--ds-red-bg); color: var(--ds-red); font-size: 15px; line-height: 1.6; }
+.sc-button-busy { opacity: 1; cursor: progress; }
+.sc-result { display: grid; gap: 16px; }
+.sc-result h2:focus { outline: none; }
+.sc-score { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 24px; }
+.sc-score-number { font-size: 64px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.sc-score-number small { font-size: 17px; font-weight: 500; color: var(--ds-muted); }
+.sc-score h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.45; }
+.sc-score p { margin: 4px 0 0; color: var(--ds-muted); font-size: 14px; overflow-wrap: anywhere; }
+.sc-groups { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.sc-groups li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 15px; font-weight: 600; }
+.sc-groups small { grid-column: 1 / -1; color: var(--ds-muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
+.sc-top { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: fix; }
+.sc-top li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 2px 12px; counter-increment: fix; }
+.sc-top li::before { content: counter(fix); grid-row: 1 / span 3; font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--ds-accent); }
+.sc-top strong { font-size: 17px; line-height: 1.5; }
+.sc-top span { font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.sc-top .sc-why { color: var(--ds-muted); font-size: 14px; }
+.sc-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ds-accent); font-size: 15px; text-underline-offset: 3px; }
+@media (max-width: 560px) {
+  .sc-form { grid-template-columns: minmax(0, 1fr); }
+  .sc-score { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  .sc .ds-top, .sc .ds-foot, .sc .ds-skip, .sc-form, .sc-noprint { display: none; }
+}

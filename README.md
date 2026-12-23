@@ -1,13 +1,17 @@
 # SEO Check (dashboard)
 
-Paste an HTML snapshot and get eight basic SEO checks (title, title length, meta description, h1, h1 text, image alt, alt text, links) with a score. Each failing check says how to fix it; placeholder or generic text counts as a fail, and alt="" is accepted as decorative. It does not fetch or crawl anything.
+Paste an HTML snapshot and get eight basic SEO checks (title, title length, meta description, h1, h1 text, image alt, alt text, links) with a score. Each failing check says how to fix it; placeholder or generic text counts as a fail, and alt="" is accepted as decorative. That page does not fetch or crawl anything.
+
+**Store check** (`/store-check`, in Thai): type a shop's link and get a score, the three things to fix first and 20 checks in four groups
+(found on Google, readable by AI, ready to sell, measurable). No sign-up, and results are not stored.
 Built on the Dashboard shell (see `DASHBOARD.md`).
 
 Live: https://seo-analyzer.bookchaowalit.com (Vercel Git deploy: a push to `main` starts a production deploy).
 
 ## What it does not do
 
-- No crawling or fetching, no Open Graph, structured data or Core Web Vitals checks, no saved reports.
+- No crawling: Store check reads the one page asked for, plus that site's `robots.txt` and, if needed, `/sitemap.xml`.
+- No browser rendering or Core Web Vitals, no saved reports, no ranking or sales prediction.
 
 ## Run
 
@@ -32,5 +36,8 @@ scan on every push and PR to `main`.
 
 - `lib/seo.ts`: attribute parsing, the eight checks (`inspect`), each failing check's fix tip, the verdict bands and the copyable report text (used by the page and the MCP route).
 - `app/api/mcp/route.ts`: stateless JSON-RPC endpoint with `analyze_html` and `get_sample`.
+- `app/store-check/`, `app/api/store-check/route.ts`: the Store check page and its endpoint (10 checks a minute per visitor and server instance).
+- `lib/safe-fetch.ts`: opens a stranger's link safely: public addresses only, checked again at connect time and on every redirect, with size and time caps.
+- `lib/page-scan.ts`, `lib/robots.ts`: one-pass HTML reader and robots.txt rules. `lib/store-check.ts`: the 20 checks, weights and Thai text. `lib/run-check.ts` ties them together.
 - `lib/sentry.ts` + `instrumentation*.ts`: error reporting to Sentry, errors only, personal data stripped; off when `NEXT_PUBLIC_SENTRY_DSN` is unset.
 - `app/dashboard-shell.css` + `components/dashboard-shell.tsx`: the copied-in Dashboard shell (`DASHBOARD.md`).

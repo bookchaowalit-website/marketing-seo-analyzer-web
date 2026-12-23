@@ -1,0 +1,141 @@
+// One forward pass over a page's HTML. The page comes from a stranger, so nothing here may go back over the text:
+// an unclosed tag or script ends the scan, as it does in a browser.
+import { parseAttributes } from "@/lib/seo";
+
+export type PageScan = {
+  title: string;
+  h1: string[];
+  h2: string[];
+  metas: Record<string, string>[];
+  links: Record<string, string>[];
+  images: { total: number; withAlt: number };
+  anchors: { href: string; text: string }[];
+  buttons: string[];
+  schemaTypes: string[];
+  brokenSchema: number;
+  scripts: string;
+  text: string;
+};
+
+const RAW = new Set(["script", "style", "title", "textarea", "noscript", "template", "svg", "iframe"]);
+const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const MAX_TEXT = 300_000;
+
+export function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (whole, name: string) => {
+    if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? whole;
+    const code = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+const tidy = (text: string) => decodeEntities(text).replace(/\s+/g, " ").trim();
+
+/** Index of the tag's closing ">", skipping any inside quoted attribute values; -1 when the page ends first. */
+function tagEnd(html: string, from: number): number {
+  let quote = "";
+  for (let at = from; at < html.length; at += 1) {
+    const char = html[at];
+    if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === ">") return at;
+    else if ((char === '"' || char === "'") && /[=\s]/.test(html[at - 1])) quote = char;
+  }
+  return -1;
+}
+
+function collectTypes(node: unknown, into: Set<string>, depth = 0) {
+  if (depth > 12 || node === null || typeof node !== "object") return;
+  if (Array.isArray(node)) return node.forEach((item) => collectTypes(item, into, depth + 1));
+  const record = node as Record<string, unknown>;
+  for (const type of [record["@type"]].flat()) if (typeof type === "string") into.add(type.replace(/^https?:\/\/schema\.org\//, ""));
+  for (const value of Object.values(record)) collectTypes(value, into, depth + 1);
+}
+
+export function scanPage(html: string): PageScan {
+  const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, scripts: "", text: "" };
+  const types = new Set<string>();
+  const scripts: string[] = [];
+  const text: string[] = [];
+  let textSize = 0;
+  // Text of the open heading, link or button; one of each can be open at a time.
+  const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; href: string }>> = {};
+  const close = (name: string) => {
+    if (name !== "h1" && name !== "h2" && name !== "a" && name !== "button") return;
+    const current = open[name];
+    if (!current) return;
+    delete open[name];
+    const value = tidy(current.parts.join("")).slice(0, 500);
+    if (name === "a") scan.anchors.push({ href: current.href, text: value });
+    else if (name === "button") scan.buttons.push(value);
+    else scan[name].push(value);
+  };
+  const addText = (piece: string) => {
+    if (piece === "" || textSize > MAX_TEXT) return;
+    textSize += piece.length;
+    text.push(piece);
+    for (const current of Object.values(open)) current.parts.push(piece);
+  };
+
+  let at = 0;
+  while (at < html.length) {
+    const start = html.indexOf("<", at);
+    addText(html.slice(at, start < 0 ? html.length : start));
+    if (start < 0) break;
+    if (html.startsWith("<!--", start)) {
+      const end = html.indexOf("-->", start + 4);
+      if (end < 0) break;
+      at = end + 3;
+      continue;
+    }
+    const closing = html[start + 1] === "/";
+    const name = /^[a-z][a-z0-9-]*/.exec(lower.slice(start + (closing ? 2 : 1), start + 32))?.[0];
+    if (!name && html[start + 1] !== "!" && html[start + 1] !== "?") {
+      addText("<");
+      at = start + 1;
+      continue;
+    }
+    const end = tagEnd(html, start + 1);
+    if (end < 0) break;
+    at = end + 1;
+    if (!name) continue;
+    if (BLOCK.test(name)) addText(" ");
+    if (closing) {
+      close(name);
+      continue;
+    }
+    const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
+    if (name === "meta") scan.metas.push(attributes);
+    else if (name === "link") scan.links.push(attributes);
+    else if (name === "img") {
+      scan.images.total += 1;
+      if ("alt" in attributes) scan.images.withAlt += 1;
+      if (attributes.alt) addText(` ${attributes.alt} `);
+    } else if (name === "h1" || name === "h2" || name === "a" || name === "button") {
+      close(name);
+      open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], href: decodeEntities(attributes.href ?? "") };
+    }
+    if (!RAW.has(name) || html[end - 1] === "/") continue;
+    const stop = lower.indexOf(`</${name}`, at);
+    const content = html.slice(at, stop < 0 ? html.length : stop);
+    if (name === "title" && !scan.title) scan.title = tidy(content);
+    if (name === "script") {
+      if ((attributes.type ?? "").toLowerCase().includes("ld+json")) {
+        try {
+          collectTypes(JSON.parse(content), types);
+        } catch {
+          scan.brokenSchema += 1;
+        }
+      } else scripts.push(attributes.src ?? "", content);
+    }
+    if (stop < 0) break;
+    at = stop;
+  }
+  for (const name of Object.keys(open)) close(name);
+  scan.schemaTypes = [...types];
+  scan.scripts = scripts.join("\n");
+  scan.text = tidy(text.join(""));
+  return scan;
+}

@@ -7,9 +7,11 @@
 
 A client-only page that runs eight basic checks on HTML you paste in: title present, title length 30–60, meta description of 50+ characters, an h1, an h1 of 3+ words (10+ characters, not a placeholder), alt on every image, descriptive alt text where alt is present (an empty alt is accepted as decorative; 1–2 characters or a generic word like "image" fails; a missing alt fails the alt check), at least one link. Each failing check shows a fix tip. It never fetches or crawls a URL; the URL field is a label.
 
+Since 2026-12-23 there is also **Store check** at `/store-check`: a Thai page for shop owners. It fetches the one public page they name and says what to fix first.
+
 ## Who it is for
 
-A portfolio visitor who wants a quick sanity check of a page snapshot.
+A portfolio visitor who wants a quick sanity check of a page snapshot; and, for Store check, the owner of a Thai online shop with its own website who does not know what to fix first. It is the free first step towards the paid SEO work.
 
 ## What works today
 
@@ -21,8 +23,11 @@ A portfolio visitor who wants a quick sanity check of a page snapshot.
 
 ## What does not work (and must not be claimed)
 
-- No fetching of any URL, no 20+ criteria, Open Graph, structured data or Core Web Vitals, and no portfolio-wide automated audits (removed from the portfolio card in the 2026-10 review).
-- The checks are regex-level string parsing of a snapshot, not a browser DOM: script-built content is invisible to them.
+- The paste page: no fetching of any URL. Store check: no Core Web Vitals, and its speed figure is one response time from our server.
+- Store check reads the HTML the server sends. Prices, reviews, buttons or tags added later by script can be reported as not found.
+- "Readable by AI" means the crawlers are not shut out and the text is in the HTML; it does not show whether an AI mentions the shop.
+- No portfolio-wide automated audits (removed from the portfolio card in the 2026-10 review).
+- The paste checks are regex-level string parsing of a snapshot, not a browser DOM: script-built content is invisible to them.
 - No ranking prediction, history or saved reports.
 
 ## Known limits
@@ -41,5 +46,5 @@ A portfolio visitor who wants a quick sanity check of a page snapshot.
 
 ## Boundaries
 
-- Browser-only apart from the stateless `/api/mcp` route, which analyses only the HTML sent to it.
+- Browser-only apart from two stateless routes: `/api/mcp`, which analyses only the HTML sent to it, and `/api/store-check`, which fetches the page asked for (public addresses only) and stores nothing.
 - A slow earlier Copy result can briefly replace the status of a newer Copy.

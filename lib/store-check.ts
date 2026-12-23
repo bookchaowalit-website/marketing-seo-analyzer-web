@@ -1,0 +1,162 @@
+// Store check: what a shop owner should fix on one page so that people find it, trust it and buy. Pure scoring over a page
+// that was already fetched; every result comes from the HTML the server sent, never from a guess about rankings or sales.
+import { isAllowed, type Robots } from "@/lib/robots";
+import { scanPage } from "@/lib/page-scan";
+
+export type State = "pass" | "warn" | "fail" | "na";
+export type Group = "found" | "ai" | "buy" | "measure";
+export type Item = { id: string; group: Group; name: string; state: State; weight: number; detail: string; why: string; fix: string };
+export type StoreReport = { url: string; score: number; groups: { id: Group; name: string; score: number | null }[]; items: Item[]; top: string[]; truncated: boolean };
+
+/** `robots`: null when the file could not be read; an absent file is an empty rule set. */
+export type PageInput = { url: string; html: string; bytes: number; truncated: boolean; ms: number; xRobots: string; robots: Robots | null; sitemap: "declared" | "found" | "missing" | "unknown" };
+
+export const GROUPS: { id: Group; name: string; about: string }[] = [
+  { id: "found", name: "ค้นเจอบน Google", about: "Google เปิดหน้านี้ได้และรู้ว่าขายอะไร" },
+  { id: "ai", name: "พร้อมให้ AI อ่าน", about: "AI ที่ลูกค้าใช้หาของ อ่านข้อมูลร้านได้" },
+  { id: "buy", name: "ชวนให้ซื้อ", about: "คนที่เข้ามาแล้วกล้าซื้อและทักได้ทันที" },
+  { id: "measure", name: "วัดผลได้", about: "รู้ว่าลูกค้ามาจากไหน เงินโฆษณาไม่หายเปล่า" },
+];
+
+const AI_CRAWLERS = [["OAI-SearchBot", "ChatGPT"], ["PerplexityBot", "Perplexity"], ["Claude-SearchBot", "Claude"]] as const;
+const SHOP_TYPES = /^(Product|ProductGroup|Offer|AggregateOffer|Organization|OnlineStore|OnlineBusiness|Store|LocalBusiness|Restaurant|.*Store)$/;
+const CHAT = /^tel:|\/\/(?:[\w-]+\.)*(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)(?:\/|$)/i;
+// "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
+const BUY = /(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
+const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
+const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
+const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|\breviews?\b|testimonial/i;
+
+const clip = (text: string, size = 90) => (text.length > size ? `${text.slice(0, size)}…` : text);
+const blocksIndex = (value: string) => /\b(?:noindex|none)\b/i.test(value);
+
+export function groupScore(items: Item[]): number | null {
+  const counted = items.filter((item) => item.state !== "na");
+  const total = counted.reduce((sum, item) => sum + item.weight, 0);
+  if (total === 0) return null;
+  return Math.round((counted.reduce((sum, item) => sum + item.weight * (item.state === "pass" ? 1 : item.state === "warn" ? 0.5 : 0), 0) / total) * 100);
+}
+
+export function checkStore(page: PageInput): StoreReport {
+  const scan = scanPage(page.html);
+  const url = new URL(page.url);
+  const path = url.pathname + url.search;
+  const meta = (key: string) => scan.metas.find((tag) => (tag.name ?? tag.property ?? "").toLowerCase() === key)?.content?.trim() ?? "";
+  const items: Item[] = [];
+  const add = (group: Group, id: string, weight: number, name: string, [state, detail]: [State, string], why: string, fix: string) => items.push({ id, group, weight, name, state, detail, why, fix });
+
+  const metaRobots = scan.metas.filter((tag) => /^(robots|googlebot)$/i.test(tag.name ?? "")).map((tag) => tag.content ?? "").join(",");
+  // "googlebot: noindex" speaks to Google; another crawler's own rule ("otherbot: noindex") does not.
+  const headerRobots = page.xRobots.split(",").filter((part) => !/^\s*(?!googlebot\b)[\w-]+\s*:\s*(?:noindex|none)/i.test(part)).join(",");
+  const googleOpen = page.robots ? isAllowed(page.robots, "Googlebot", path) : null;
+  const hidden = blocksIndex(metaRobots) || blocksIndex(headerRobots);
+  add("found", "indexable", 10, "Google เปิดหน้านี้ได้",
+    hidden ? ["fail", "หน้านี้สั่งห้าม Google แสดงผล (noindex)"] : googleOpen === false ? ["fail", "robots.txt ห้าม Google เข้าหน้านี้"] : googleOpen === null ? ["na", "อ่าน robots.txt ไม่ได้ จึงยังสรุปไม่ได้"] : ["pass", "ไม่พบคำสั่งห้าม"],
+    "ถ้าปิดไว้ หน้านี้จะไม่ขึ้นบน Google แม้ทำอย่างอื่นดีหมด", "เอาคำสั่ง noindex หรือบรรทัด Disallow ที่ปิดหน้านี้ออก แล้วขอให้ Google เก็บหน้าใหม่ใน Search Console");
+
+  const title = scan.title;
+  add("found", "title", 7, "ชื่อหน้าบอกว่าขายอะไร",
+    !title ? ["fail", "ไม่มีชื่อหน้า"] : title.length < 15 ? ["warn", `สั้นไป: “${title}”`] : title.length > 70 ? ["warn", `ยาว ${title.length} ตัวอักษร อาจถูกตัด: “${clip(title)}”`] : ["pass", `“${title}”`],
+    "เป็นข้อความตัวใหญ่ที่คนเห็นและกดบน Google", "เขียนชื่อหน้าราว 15–70 ตัวอักษร: สินค้าหลัก + จุดเด่น + ชื่อร้าน");
+
+  const description = meta("description");
+  add("found", "description", 4, "คำโปรยใต้ชื่อหน้า",
+    !description ? ["fail", "ไม่มีคำโปรย"] : description.length < 50 ? ["warn", `สั้นไป (${description.length} ตัวอักษร)`] : ["pass", clip(description)],
+    "ช่วยให้คนเลือกกดร้านคุณแทนร้านข้าง ๆ", "เขียน 1–2 ประโยค บอกสินค้า จุดต่าง และเหตุผลที่ควรกดเข้ามา (Google อาจเลือกข้อความอื่นมาแสดงเองได้)");
+
+  const h1 = scan.h1.filter(Boolean);
+  add("found", "h1", 4, "หัวข้อหลักของหน้า", h1.length === 0 ? ["fail", "ไม่มีหัวข้อหลักที่เป็นตัวหนังสือ"] : ["pass", `“${clip(h1[0])}”`],
+    "บอกทั้งคนและ Google ทันทีว่าหน้านี้เรื่องอะไร", "ใส่หัวข้อ (H1) เป็นตัวหนังสือจริง ไม่ใช่ตัวหนังสือในรูป");
+
+  const { total, withAlt } = scan.images;
+  add("found", "alt", 3, "คำอธิบายรูป", total === 0 ? ["na", "ไม่พบรูปในหน้า"] : [withAlt === total ? "pass" : withAlt / total >= 0.7 ? "warn" : "fail", `มีแล้ว ${withAlt} จาก ${total} รูป`],
+    "ทำให้รูปสินค้ามีโอกาสขึ้นใน Google รูปภาพ และช่วยคนที่มองไม่เห็นรูป", "ใส่คำอธิบายสั้น ๆ (alt) ให้รูปสินค้าทุกรูป เช่น “แก้วเซรามิกสีฟ้า 350 มล.”");
+
+  add("found", "sitemap", 3, "แผนผังเว็บให้ Google", page.sitemap === "declared" ? ["pass", "ระบุไว้ใน robots.txt"] : page.sitemap === "found" ? ["pass", "พบที่ /sitemap.xml"] : page.sitemap === "missing" ? ["warn", "ไม่พบในที่ที่ใช้กันทั่วไป"] : ["na", "ตรวจไม่ได้ในรอบนี้"],
+    "ช่วยให้ Google เจอสินค้าใหม่ครบและเร็วขึ้น", "เปิดใช้ sitemap ในระบบร้าน แล้วส่งลิงก์ใน Search Console");
+
+  const closed = page.robots ? AI_CRAWLERS.filter(([bot]) => !isAllowed(page.robots!, bot, path)).map(([, name]) => name) : [];
+  add("ai", "ai-access", 5, "AI เข้ามาอ่านได้",
+    !page.robots ? ["na", "อ่าน robots.txt ไม่ได้ จึงยังสรุปไม่ได้"] : closed.length === 0 ? ["pass", "ไม่ได้ปิดกั้น ChatGPT, Perplexity และ Claude"] : [closed.length === AI_CRAWLERS.length ? "fail" : "warn", `ปิดกั้นอยู่: ${closed.join(", ")}`],
+    "ลูกค้าเริ่มถาม AI ก่อนซื้อ ถ้าปิดไว้ AI จะอ้างอิงร้านคุณได้ยาก", `อนุญาต ${AI_CRAWLERS.map(([bot]) => bot).join(", ")} ใน robots.txt (คนละตัวกับบอตที่เก็บข้อมูลไปฝึก AI)`);
+
+  add("ai", "text", 6, "ข้อมูลอ่านได้โดยไม่ต้องรอสคริปต์", scan.text.length >= 600 ? ["pass", `มีข้อความราว ${scan.text.length.toLocaleString("en-US")} ตัวอักษร`] : [scan.text.length >= 200 ? "warn" : "fail", `มีข้อความแค่ ${scan.text.length} ตัวอักษร`],
+    "บอตหลายตัวไม่เปิดสคริปต์ จึงเห็นเฉพาะข้อความที่ส่งมากับหน้าแรก", "ใส่ชื่อสินค้า ราคา และคำอธิบายเป็นตัวหนังสือในหน้า หรือให้ผู้ทำเว็บส่งเนื้อหามาจากเซิร์ฟเวอร์");
+
+  const shopTypes = scan.schemaTypes.filter((type) => SHOP_TYPES.test(type));
+  add("ai", "schema", 5, "ป้ายข้อมูลร้านและสินค้า",
+    shopTypes.length ? ["pass", `พบ ${shopTypes.slice(0, 4).join(", ")}`] : scan.schemaTypes.length ? ["warn", `มีแต่ ${clip(scan.schemaTypes.slice(0, 4).join(", "))} ยังไม่มีข้อมูลร้านหรือสินค้า`] : ["fail", scan.brokenSchema ? "มีแต่เขียนผิดรูปแบบ จึงอ่านไม่ได้" : "ไม่พบ"],
+    "บอกเครื่องตรง ๆ ว่าอะไรคือราคา สต็อก และชื่อร้าน ทำให้ Google แสดงราคาในผลค้นหาได้", "เพิ่ม structured data แบบ Product ในหน้าสินค้า และ Organization หรือ LocalBusiness ในหน้าแรก");
+
+  const questions = scan.h2.filter((heading) => /[?？]|ไหม|อย่างไร|ยังไง|เท่าไ|คำถามที่พบบ่อย|\bfaq\b/i.test(heading)).length;
+  add("ai", "answers", 2, "มีคำตอบที่ลูกค้าถามบ่อย", questions || scan.schemaTypes.includes("FAQPage") || /คำถามที่พบบ่อย|\bFAQs?\b/i.test(scan.text) ? ["pass", "พบส่วนถาม–ตอบ"] : ["warn", "ไม่พบส่วนถาม–ตอบในหน้านี้"],
+    "คำตอบสั้นและตรงคำถาม ทั้งคนและ AI หยิบไปใช้ได้ง่าย", "เพิ่มคำถามจริงจากแชท 3–5 ข้อ เช่น ส่งกี่วัน เปลี่ยนไซซ์ได้ไหม พร้อมคำตอบสั้น ๆ");
+
+  const hrefs = scan.anchors.map((anchor) => anchor.href);
+  const chat = hrefs.some((href) => CHAT.test(href));
+  const contact = hrefs.some((href) => /^mailto:/i.test(href)) || scan.anchors.some((anchor) => /ติดต่อ|contact/i.test(anchor.text));
+  add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
+    "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
+
+  const action = [...scan.buttons, ...scan.anchors.map((anchor) => anchor.text)].find((text) => text.length <= 60 && BUY.test(text));
+  add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
+    "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
+
+  const price = PRICE.test(scan.text) || scan.schemaTypes.some((type) => /^(Aggregate)?Offer$/.test(type));
+  add("buy", "price", 4, "เห็นราคา", price ? ["pass", "พบราคาในหน้า"] : ["warn", "ไม่พบราคาในหน้านี้"],
+    "ไม่เห็นราคา หลายคนจะไปเทียบร้านอื่นก่อน", "ใส่ราคา หรืออย่างน้อย “เริ่มต้น … บาท” (ถ้าหน้านี้ไม่ใช่หน้าขาย ให้ลองตรวจลิงก์หน้าสินค้าแทน)");
+
+  const review = REVIEW.test(scan.text) || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
+  add("buy", "reviews", 4, "มีรีวิวจากลูกค้า", review ? ["pass", "พบส่วนที่พูดถึงรีวิว"] : ["warn", "ไม่พบรีวิวในหน้านี้"],
+    "คนที่ยังไม่รู้จักร้าน เชื่อคำของลูกค้าคนอื่นมากกว่าคำโฆษณา", "วางรีวิวจริง 2–3 ข้อความใกล้ปุ่มซื้อ (ใช้รีวิวจริงที่ลูกค้าอนุญาตเท่านั้น)");
+
+  const policy = scan.anchors.some((anchor) => POLICY.test(anchor.text) || POLICY.test(anchor.href)) || POLICY.test(scan.text);
+  add("buy", "policy", 3, "บอกเรื่องส่งและคืนของ", policy ? ["pass", "พบข้อมูลการส่ง คืน หรือรับประกัน"] : ["warn", "ไม่พบในหน้านี้"],
+    "ตอบข้อกังวลก่อนจ่ายเงิน: กี่วันถึง เสียหายทำยังไง", "ใส่ระยะเวลาส่งและเงื่อนไขคืนของสั้น ๆ พร้อมลิงก์ไปหน้านโยบาย");
+
+  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width|initial-scale\s*=\s*1(?![.\d])/i.test(meta("viewport")) ? ["pass", "ตั้งค่าแล้ว"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
+    "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
+
+  const heavy = page.truncated || page.bytes > 1_000_000;
+  add("buy", "speed", 3, "หน้าเริ่มตอบเร็ว", page.ms > 4000 ? ["fail", `เริ่มตอบใน ${(page.ms / 1000).toFixed(1)} วินาที`] : page.ms > 1500 || heavy ? ["warn", heavy ? "โค้ดหน้าเว็บใหญ่กว่า 1 MB" : `เริ่มตอบใน ${(page.ms / 1000).toFixed(1)} วินาที`] : ["pass", `เริ่มตอบใน ${(page.ms / 1000).toFixed(1)} วินาที`],
+    "ยิ่งรอนาน คนยิ่งปิดหน้า", "เปิดใช้แคชหรือย้ายไปโฮสต์ที่เร็วกว่า แล้ววัดละเอียดด้วย PageSpeed Insights (ค่านี้วัดครั้งเดียวจากเซิร์ฟเวอร์ของเรา ไม่ใช่จากมือถือลูกค้า)");
+
+  const analytics = /googletagmanager\.com|google-analytics\.com|\bgtag\s*\(|plausible\.io|posthog|matomo|clarity\.ms/i.test(scan.scripts);
+  add("measure", "analytics", 5, "นับคนเข้าเว็บ", analytics ? ["pass", "พบตัวนับคนเข้าเว็บ"] : ["warn", "ไม่พบในโค้ดหน้าแรก (อาจโหลดทีหลัง)"],
+    "ไม่มีตัวเลข ก็ไม่รู้ว่าอะไรได้ผล", "ติดตั้ง Google Analytics 4 แล้วตั้งให้นับการซื้อหรือการกดทัก");
+
+  const pixels = [/connect\.facebook\.net|\bfbq\s*\(/i.test(scan.scripts) && "Meta", /analytics\.tiktok\.com|\bttq\./i.test(scan.scripts) && "TikTok", /\bAW-\d/.test(scan.scripts) && "Google Ads"].filter(Boolean);
+  add("measure", "pixel", 3, "ตัววัดผลโฆษณา", pixels.length ? ["pass", `พบ ${pixels.join(", ")}`] : /googletagmanager\.com\/gtm/i.test(scan.scripts) ? ["na", "ใช้ Tag Manager จึงมองจากภายนอกไม่เห็น"] : ["warn", "ไม่พบของ Meta, TikTok หรือ Google Ads"],
+    "ถ้ายิงโฆษณา ตัวนี้บอกว่าเงินก้อนไหนขายได้จริง", "ถ้ายิงโฆษณาอยู่ ให้ติดตั้ง Pixel ของช่องทางนั้น ถ้าไม่ได้ยิง ข้ามข้อนี้ได้");
+
+  const card = [meta("og:title") && "ชื่อ", meta("og:image") && "รูป"].filter(Boolean);
+  add("measure", "share", 3, "แชร์ลิงก์แล้วสวย", card.length === 2 ? ["pass", "มีทั้งชื่อและรูปตอนแชร์"] : card.length ? ["warn", `มีแค่${card[0]}`] : ["fail", "ไม่มีชื่อและรูปสำหรับตอนแชร์"],
+    "ลิงก์ที่ส่งใน LINE หรือ Facebook ที่มีรูป ชวนกดกว่า", "ตั้งชื่อและรูปตอนแชร์ (og:title, og:image) ขนาด 1200×630");
+
+  const loss = (item: Item) => (item.state === "fail" ? item.weight : item.state === "warn" ? item.weight / 2 : 0);
+  return {
+    url: page.url,
+    score: groupScore(items) ?? 0,
+    groups: GROUPS.map(({ id, name }) => ({ id, name, score: groupScore(items.filter((item) => item.group === id)) })),
+    items,
+    top: items.filter((item) => loss(item) > 0).sort((a, b) => loss(b) - loss(a)).slice(0, 3).map((item) => item.id),
+    truncated: page.truncated,
+  };
+}
+
+export function storeVerdict(score: number): string {
+  return score >= 80 ? "พื้นฐานดี เหลือเก็บรายละเอียด" : score >= 55 ? "ใช้ได้ แต่ยังมีจุดที่เสียลูกค้า" : "ควรรีบแก้พื้นฐานก่อนลงเงินโฆษณา";
+}
+
+export const STATE_LABEL: Record<State, string> = { pass: "ผ่าน", warn: "ควรปรับ", fail: "ต้องแก้", na: "ไม่นับ" };
+
+export function formatStoreReport(report: StoreReport, sample = false): string {
+  const line = (item: Item) => `- [${STATE_LABEL[item.state]}] ${item.name}: ${item.detail}${item.state === "fail" || item.state === "warn" ? `\n  วิธีแก้: ${item.fix}` : ""}`;
+  const top = report.top.map((id, index) => `${index + 1}. ${report.items.find((item) => item.id === id)!.name}`);
+  return [
+    `ผลตรวจร้านออนไลน์${sample ? " (ร้านตัวอย่าง ไม่ใช่ร้านจริง)" : ""}: ${report.url}`,
+    `คะแนน ${report.score}/100 — ${storeVerdict(report.score)}`,
+    ...(top.length ? ["", "แก้ก่อน", ...top] : []),
+    ...GROUPS.flatMap((group) => ["", group.name, ...report.items.filter((item) => item.group === group.id).map(line)]),
+  ].join("\n");
+}
