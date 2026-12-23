@@ -5,3 +5,75 @@ html, body { margin: 0; background: var(--ds-bg); }
 
 /* The way back on the not-found page is a 44px touch target. */
 .ds-back { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ── Highlighter on print (2026-12-11) ───────────────────────────────────────────────────────────────────────
+   A printed audit marked up with a fluorescent pen: crisp white paper and black ink, Archivo set wide and heavy,
+   IBM Plex Mono for the pasted HTML. dashboard-shell.css stays byte for byte with the shell; the look is these token
+   overrides and the .ds-* refinements below. Contrast (WCAG formula, light / dark):
+   --ds-fg on --ds-bg 19.8 / 18.1; --ds-muted on the page 8.5 / 9.2 and on --ds-surface 8.5 / 8.7;
+   --ds-accent (links, button) on the page 19.8 / 16.8; button text on the button 18.1 / 18.1;
+   marker inks (all with #0a0a0a text, both themes): yellow #f2ff3b 18.1, green #b6f5a2 15.6, pink #ffa6c9 10.9, grey #e6e6e6 15.9;
+   field edges (--ds-field-line) 4.5 / 5.3; panel rules are --ds-fg (UI edges 19.8 / 16.8); focus ring 19.8 / 16.8. */
+:root {
+  --ds-bg: #ffffff; --ds-surface: #ffffff; --ds-fg: #0a0a0a; --ds-muted: #4d4d4d; --ds-line: #0a0a0a; --ds-hover: rgb(242 255 59 / 55%);
+  --ds-selected: #f4f4f0; --ds-accent: #0a0a0a; --ds-chart: #0a0a0a; --ds-focus: #0a0a0a; --ds-on-accent: #f2ff3b; --ds-field-line: #767676;
+  --ds-green: #0a0a0a; --ds-green-bg: #b6f5a2; --ds-red: #0a0a0a; --ds-red-bg: #ffa6c9; --ds-grey: #0a0a0a; --ds-grey-bg: #e6e6e6;
+  --ds-amber: #0a0a0a; --ds-amber-bg: #f2ff3b; --ds-shadow: none;
+  --ds-font: var(--font-archivo), "Arial Narrow", Arial, sans-serif;
+  --seo-hl: #f2ff3b; --seo-ink: #0a0a0a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ds-bg: #0d0d0d; --ds-surface: #141414; --ds-fg: #f5f5f0; --ds-muted: #b3b3ad; --ds-line: #f5f5f0; --ds-hover: rgb(242 255 59 / 14%);
+    --ds-selected: #1f1f1f; --ds-accent: #f2ff3b; --ds-chart: #f2ff3b; --ds-focus: #f2ff3b; --ds-on-accent: #0a0a0a; --ds-field-line: #8a8a85;
+    --ds-green: #0a0a0a; --ds-red: #0a0a0a; --ds-grey: #0a0a0a; --ds-amber: #0a0a0a; --ds-shadow: none;
+  }
+}
+
+/* Paper and ink: square corners, black rules instead of soft cards. */
+.ds-top { background: var(--ds-bg); border-bottom: 4px solid var(--ds-fg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ds-brand { font-size: 20px; font-weight: 800; font-stretch: 115%; letter-spacing: -.01em; text-transform: uppercase; }
+.ds-brand small { padding: 0 4px; background: var(--seo-hl); color: var(--seo-ink); font-size: 13px; font-weight: 600; font-stretch: 100%; text-transform: none; }
+.ds-top nav a, .ds-plain { border-radius: 0; color: var(--ds-accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; font-weight: 600; }
+.ds-top nav a:hover, .ds-plain:hover { background: var(--ds-hover); }
+.ds-head h1 { font-size: clamp(40px, 7.5vw, 80px); font-weight: 800; font-stretch: 118%; letter-spacing: -.03em; line-height: .95; text-transform: uppercase; }
+.ds-head p { color: var(--ds-fg); font-size: 16px; }
+.ds-stat { padding: 14px 4px 0; border-top: 4px solid var(--ds-fg); border-radius: 0; background: transparent; }
+.ds-stat-label { color: var(--ds-fg); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.ds-stat-value { font-size: 44px; font-weight: 800; font-stretch: 112%; }
+.ds-panel { border: 2px solid var(--ds-fg); border-radius: 0; }
+.ds-panel-head h2 { font-size: 22px; font-weight: 800; font-stretch: 112%; }
+.ds-input { border-radius: 0; border-width: 2px; }
+textarea.ds-input { font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.ds-button { border-radius: 0; font-weight: 800; font-stretch: 112%; letter-spacing: .02em; text-transform: uppercase; box-shadow: 4px 4px 0 var(--seo-hl); }
+.ds-button:hover { filter: none; box-shadow: 6px 6px 0 var(--seo-hl); }
+.ds-row { border-radius: 0; }
+.ds-rows .ds-row + .ds-row { border-top: 1px dashed var(--ds-field-line); }
+.ds-pill { min-height: 26px; border-radius: 2px 8px 3px 10px / 6px 3px 8px 4px; color: var(--seo-ink); font-weight: 700; letter-spacing: .03em; transform: rotate(-1deg); }
+.ds-callout { border: 2px dashed var(--ds-fg); border-radius: 0; background: transparent; }
+.ds-foot { border-top: 4px solid var(--ds-fg); }
+.ds-foot a { color: var(--ds-fg); }
+.ds-meter { height: 14px; border: 2px solid var(--ds-fg); border-radius: 0; background: transparent; }
+.ds-meter span { border-radius: 0; }
+
+/* Signature: the score is underlined with a marker swipe, slightly tilted, its ends ragged like a real pen stroke.
+   In light mode the ink crosses the foot of the figures (black on yellow, 18:1); in dark mode it stays under the
+   baseline so pale figures never sit on yellow. The verdict heading is highlighted like a marked-up line; the
+   yellow runs to the foot of the box so descenders (y, g, p) stay dark ink on yellow in both themes. */
+.ds-stat:first-child .ds-stat-value { position: relative; z-index: 0; justify-self: start; padding: 0 6px 0 2px; }
+.ds-stat:first-child .ds-stat-value::before { content: ""; position: absolute; z-index: -1; left: -4px; right: -8px; bottom: .1em; height: .46em; border-radius: 3px 14px 5px 16px / 9px 4px 12px 6px; background: var(--seo-hl); transform: rotate(-1.6deg); }
+#checks-heading { display: inline; padding: 0 .25em .08em; background: linear-gradient(176deg, transparent 8%, var(--seo-hl) 8%); color: var(--seo-ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@media (prefers-color-scheme: dark) {
+  .ds-stat:first-child .ds-stat-value::before { bottom: -.06em; height: .24em; }
+}
+@media (forced-colors: active) {
+  .ds-stat:first-child .ds-stat-value::before { background: CanvasText; }
+  #checks-heading { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+  .ds-pill { border: 1px solid CanvasText; }
+}
+@media (max-width: 560px) {
+  .ds-stats { border: 2px solid var(--ds-fg); border-radius: 0; }
+  .ds-stat { border-top: 0; padding: 12px 16px; }
+  .ds-stat + .ds-stat { border-top: 1px dashed var(--ds-field-line); }
+  .ds-stat-value { font-size: 30px; }
+}
