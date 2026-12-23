@@ -7,9 +7,11 @@ export function rateLimit({ max, windowMs, maxKeys = 5000 }: { max: number; wind
       entry.count += 1;
       return entry.count <= max;
     }
-    if (seen.size >= maxKeys) {
-      for (const [old, value] of seen) if (value.until <= now) seen.delete(old);
-      if (seen.size >= maxKeys) seen.clear();
+    // Oldest first: drop what has run out, and past the limit only as many as needed, so the others stay counted.
+    seen.delete(key);
+    for (const [old, value] of seen) {
+      if (value.until > now && seen.size < maxKeys) break;
+      seen.delete(old);
     }
     seen.set(key, { count: 1, until: now + windowMs });
     return true;

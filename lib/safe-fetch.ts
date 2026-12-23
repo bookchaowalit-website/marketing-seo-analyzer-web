@@ -139,10 +139,10 @@ const header = (value: string | string[] | undefined) => (Array.isArray(value) ?
 export async function safeFetch(target: URL, options: { signal: AbortSignal; maxBytes: number; maxRedirects?: number; policy?: Policy }): Promise<Fetched> {
   const { signal, maxBytes, maxRedirects = 5, policy = PUBLIC_ONLY } = options;
   let url = target;
+  const started = performance.now(); // a visitor waits through every redirect too
   try {
     for (let hop = 0; hop <= maxRedirects; hop += 1) {
       guard(url, policy);
-      const started = performance.now();
       const response = await open(url, policy, signal);
       const ms = Math.round(performance.now() - started);
       const status = response.statusCode ?? 0;

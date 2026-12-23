@@ -22,7 +22,8 @@ export type PageScan = {
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "template", "svg", "iframe"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const MAX_TEXT = 300_000;
+/** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
+const MAX_LABEL = 2000;
 
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,6});/gi, (whole, name: string) => {
@@ -66,24 +67,28 @@ export function scanPage(html: string): PageScan {
   const types = new Set<string>();
   const scripts: string[] = [];
   const text: string[] = [];
-  let textSize = 0;
   // Text of the open heading, link or button; one of each can be open at a time.
-  const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; href: string }>> = {};
+  const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};
   const close = (name: string) => {
     if (name !== "h1" && name !== "h2" && name !== "a" && name !== "button") return;
     const current = open[name];
     if (!current) return;
     delete open[name];
     const value = tidy(current.parts.join("")).slice(0, 500);
-    if (name === "a") scan.anchors.push({ href: current.href, text: value });
+    if (current.isButton) scan.buttons.push(value);
+    else if (name === "a") scan.anchors.push({ href: current.href, text: value });
     else if (name === "button") scan.buttons.push(value);
     else scan[name].push(value);
   };
   const addText = (piece: string) => {
-    if (piece === "" || textSize > MAX_TEXT) return;
-    textSize += piece.length;
+    if (piece === "") return;
     text.push(piece);
-    for (const current of Object.values(open)) current.parts.push(piece);
+    for (const current of Object.values(open)) {
+      if (current.size >= MAX_LABEL) continue;
+      const part = piece.replace(/\s+/g, " ").slice(0, MAX_LABEL - current.size);
+      current.size += part.length;
+      current.parts.push(part);
+    }
   };
 
   let at = 0;
@@ -120,9 +125,14 @@ export function scanPage(html: string): PageScan {
       scan.images.total += 1;
       if ("alt" in attributes) scan.images.withAlt += 1;
       if (attributes.alt) addText(` ${attributes.alt} `);
+    } else if (name === "input") {
+      const type = (attributes.type ?? "").toLowerCase();
+      const label = type === "submit" || type === "button" ? attributes.value : type === "image" ? attributes.alt : "";
+      if (label) scan.buttons.push(tidy(label).slice(0, 500));
     } else if (name === "h1" || name === "h2" || name === "a" || name === "button") {
       close(name);
-      open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], href: decodeEntities(attributes.href ?? "") };
+      const href = decodeEntities(attributes.href ?? "").trim();
+      open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], size: 0, href, isButton: name === "a" && href === "" && attributes.role?.toLowerCase() === "button" };
     }
     if (!RAW.has(name) || html[end - 1] === "/") continue;
     const stop = lower.indexOf(`</${name}`, at);

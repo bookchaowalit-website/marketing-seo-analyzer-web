@@ -93,6 +93,20 @@ describe("checkStore", () => {
     expect(state(page('<a href="https://notline.me/x">x</a>'), "contact")).toBe("fail");
     expect(state(page('<a href="https://lin.ee/x">x</a>'), "contact")).toBe("pass");
   });
+  it("looks at the link's own address, not at its parameters", () => {
+    const contact = (href: string) => state(page(`<a href="${href}">x</a>`), "contact");
+    for (const href of ["https://other.test/?next=https://line.me/R/ti/p/@x", "tel:", "https://line.me/", "https://social-plugins.line.me/lineit/share?url=x", "http://["]) expect(contact(href), href).toBe("fail");
+    for (const href of ["tel:+66812345678", "tel:1112", "//line.me/R/ti/p/@x", "https://WA.me/66812345678", "https://m.me/shop"]) expect(contact(href), href).toBe("pass");
+  });
+  it("counts only what can be pressed as a buy button", () => {
+    const action = (html: string) => state(page(html), "action");
+    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">']) expect(action(html), html).toBe("fail");
+    for (const html of ['<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
+  });
+  it("still reads the button and price at the end of a very long page", () => {
+    const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);
+    expect([state(report, "action"), state(report, "price")]).toEqual(["pass", "pass"]);
+  });
   it("reads Thai shop habits: 1,990.- prices, cart icons and buy-back menus", () => {
     expect(state(page("<p>1,990.-</p>"), "price")).toBe("pass");
     for (const label of ["0 ตะกร้าสินค้า", "รับซื้อนาฬิกา"]) expect(state(page(`<a href="/x">${label}</a>`), "action"), label).toBe("fail");
@@ -123,6 +137,10 @@ describe("rateLimit", () => {
     const allow = rateLimit({ max: 2, windowMs: 100, maxKeys: 2 });
     expect([allow("a", 0), allow("a", 1), allow("a", 2), allow("a", 101)]).toEqual([true, true, false, true]);
     expect([allow("b", 101), allow("c", 102), allow("d", 500)]).toEqual([true, true, true]);
+  });
+  it("keeps counting recent visitors when the memory is full", () => {
+    const allow = rateLimit({ max: 1, windowMs: 100, maxKeys: 2 });
+    expect([allow("old", 0), allow("busy", 1), allow("new", 2), allow("busy", 3), allow("old", 4)]).toEqual([true, true, true, false, true]);
   });
 });
 

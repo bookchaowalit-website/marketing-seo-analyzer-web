@@ -51,6 +51,14 @@ describe("safeFetch", () => {
     expect(await get(base)).toMatchObject({ url: `${base}/th`, status: 200, body: "<p>สวัสดี</p>", xRobots: "otherbot: nofollow\nnoindex", truncated: false });
   });
 
+  it("counts the wait before a redirect", async () => {
+    const base = await serve((req, res) => {
+      if (req.url === "/") setTimeout(() => res.writeHead(302, { location: "/th" }).end(), 150);
+      else res.end("ok");
+    });
+    expect((await get(base)).ms).toBeGreaterThanOrEqual(140);
+  });
+
   it("stops at the size cap even when a small file unzips large", async () => {
     const base = await serve((_, res) => { res.writeHead(200, { "content-encoding": "gzip" }).end(gzipSync(Buffer.alloc(5_000_000, 97))); });
     expect(await get(base)).toMatchObject({ bytes: 10_000, truncated: true });

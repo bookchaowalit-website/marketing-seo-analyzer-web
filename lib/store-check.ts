@@ -20,7 +20,8 @@ export const GROUPS: { id: Group; name: string; about: string }[] = [
 
 const AI_CRAWLERS = [["OAI-SearchBot", "ChatGPT"], ["PerplexityBot", "Perplexity"], ["Claude-SearchBot", "Claude"]] as const;
 const SHOP_TYPES = /^(Product|ProductGroup|Offer|AggregateOffer|Organization|OnlineStore|OnlineBusiness|Store|LocalBusiness|Restaurant|.*Store)$/;
-const CHAT = /^tel:|\/\/(?:[\w-]+\.)*(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)(?:\/|$)/i;
+const CHAT_HOST = /(?:^|\.)(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)$/;
+const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
 const BUY = /(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
@@ -43,6 +44,14 @@ function googleHeaderRules(xRobots: string): string {
       return forGoogle ? [named ? scope[2] : part] : [];
     });
   }).join(",");
+}
+
+/** A phone link with a number, or a link whose own address (not one of its parameters) is a chat; "share to LINE" is not one. */
+function opensChat(href: string, base: URL): boolean {
+  if (/^tel:/i.test(href)) return href.replace(/\D/g, "").length >= 3;
+  if (!URL.canParse(href, base)) return false;
+  const link = new URL(href, base);
+  return CHAT_HOST.test(link.hostname) && link.pathname !== "/" && !SHARE_PATH.test(link.pathname);
 }
 
 export function groupScore(items: Item[]): number | null {
@@ -105,13 +114,13 @@ export function checkStore(page: PageInput): StoreReport {
   add("ai", "answers", 2, "มีคำตอบที่ลูกค้าถามบ่อย", questions || scan.schemaTypes.includes("FAQPage") || /คำถามที่พบบ่อย|\bFAQs?\b/i.test(scan.text) ? ["pass", "พบส่วนถาม–ตอบ"] : ["warn", "ไม่พบส่วนถาม–ตอบในหน้านี้"],
     "คำตอบสั้นและตรงคำถาม ทั้งคนและ AI หยิบไปใช้ได้ง่าย", "เพิ่มคำถามจริงจากแชท 3–5 ข้อ เช่น ส่งกี่วัน เปลี่ยนไซซ์ได้ไหม พร้อมคำตอบสั้น ๆ");
 
-  const hrefs = scan.anchors.map((anchor) => anchor.href);
-  const chat = hrefs.some((href) => CHAT.test(href));
-  const contact = hrefs.some((href) => /^mailto:/i.test(href)) || scan.anchors.some((anchor) => /ติดต่อ|contact/i.test(anchor.text));
+  const links = scan.anchors.filter((anchor) => anchor.href !== ""); // without an address there is nothing to press
+  const chat = links.some((link) => opensChat(link.href, url));
+  const contact = links.some((link) => /^mailto:[^?]*@/i.test(link.href) || /ติดต่อ|contact/i.test(link.text));
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const action = [...scan.buttons, ...scan.anchors.map((anchor) => anchor.text)].find((text) => text.length <= 60 && BUY.test(text));
+  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text));
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
