@@ -104,6 +104,7 @@ describe("runCheck", () => {
   it("takes a sitemap named in robots.txt, and ignores an HTML page served as robots.txt", async () => {
     expect(state(await check(await site({ "/": [200, "<title>x</title>"], "/robots.txt": [200, "Sitemap: https://a.com/s.xml", "text/plain"] })), "sitemap")).toBe("pass");
     server?.close();
+    expect(state(await check(await site({ "/": [200, "<title>x</title>"], "/robots.txt": [200, "Sitemap: /sitemap.xml", "text/plain"], "/sitemap.xml": [404, ""] })), "sitemap")).toBe("warn");
     const report = await check(await site({ "/": [200, "<title>x</title>"], "/robots.txt": [200, "<!doctype html>"], "/sitemap.xml": [200, "<html>"] }));
     expect([state(report, "indexable"), state(report, "sitemap")]).toEqual(["pass", "warn"]);
   });

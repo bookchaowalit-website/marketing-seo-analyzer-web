@@ -24,6 +24,8 @@ const CHAT_HOST = /(?:^|\.)(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whats
 const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
 const BUY = /(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
+// A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
+const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
 const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
 const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|\breviews?\b|testimonial/i;
@@ -54,6 +56,11 @@ function opensChat(href: string, base: URL): boolean {
   return CHAT_HOST.test(link.hostname) && link.pathname !== "/" && !SHARE_PATH.test(link.pathname);
 }
 
+/** "unavailable_after: <date>" hides the page from Google once the date has passed; a date nobody can read hides nothing. */
+function hasExpired(rules: string): boolean {
+  return [...rules.matchAll(/unavailable_after\s*:\s*([^,]*(?:,\s*\d[^,]*)?)/gi)].some(([, date]) => Date.parse(date.trim()) < Date.now());
+}
+
 export function groupScore(items: Item[]): number | null {
   const counted = items.filter((item) => item.state !== "na");
   const total = counted.reduce((sum, item) => sum + item.weight, 0);
@@ -71,10 +78,12 @@ export function checkStore(page: PageInput): StoreReport {
 
   const metaRobots = scan.metas.filter((tag) => /^(robots|googlebot)$/i.test(tag.name ?? "")).map((tag) => tag.content ?? "").join(",");
   const googleOpen = page.robots ? isAllowed(page.robots, "Googlebot", path) : null;
-  const hidden = blocksIndex(metaRobots) || blocksIndex(googleHeaderRules(page.xRobots));
+  const headerRobots = googleHeaderRules(page.xRobots);
+  const hidden = blocksIndex(metaRobots) || blocksIndex(headerRobots);
+  const expired = hasExpired(metaRobots) || hasExpired(headerRobots);
   add("found", "indexable", 10, "Google เปิดหน้านี้ได้",
-    hidden ? ["fail", "หน้านี้สั่งห้าม Google แสดงผล (noindex)"] : googleOpen === false ? ["fail", "robots.txt ห้าม Google เข้าหน้านี้"] : googleOpen === null ? ["na", "อ่าน robots.txt ไม่ได้ จึงยังสรุปไม่ได้"] : ["pass", "ไม่พบคำสั่งห้าม"],
-    "ถ้าปิดไว้ หน้านี้จะไม่ขึ้นบน Google แม้ทำอย่างอื่นดีหมด", "เอาคำสั่ง noindex หรือบรรทัด Disallow ที่ปิดหน้านี้ออก แล้วขอให้ Google เก็บหน้าใหม่ใน Search Console");
+    hidden ? ["fail", "หน้านี้สั่งห้าม Google แสดงผล (noindex)"] : expired ? ["fail", "เลยวันที่ตั้งไว้ให้ Google เลิกแสดงหน้านี้แล้ว (unavailable_after)"] : googleOpen === false ? ["fail", "robots.txt ห้าม Google เข้าหน้านี้"] : googleOpen === null ? ["na", "อ่าน robots.txt ไม่ได้ จึงยังสรุปไม่ได้"] : ["pass", "ไม่พบคำสั่งห้าม"],
+    "ถ้าปิดไว้ หน้านี้จะไม่ขึ้นบน Google แม้ทำอย่างอื่นดีหมด", "เอาคำสั่ง noindex, วันหมดอายุ (unavailable_after) หรือบรรทัด Disallow ที่ปิดหน้านี้ออก แล้วขอให้ Google เก็บหน้าใหม่ใน Search Console");
 
   const title = scan.title;
   add("found", "title", 7, "ชื่อหน้าบอกว่าขายอะไร",
@@ -120,7 +129,7 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text));
+  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text) && !GUIDE.test(text));
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 

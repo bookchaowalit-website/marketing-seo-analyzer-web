@@ -53,6 +53,6 @@ export async function runCheck(input: string, { policy = PUBLIC_ONLY, timeoutMs 
 
   const origin = new URL(page.url).origin;
   const robots = await readRobots(origin, signal, policy);
-  const sitemap = robots?.sitemaps.length ? "declared" : await findSitemap(origin, signal, policy);
+  const sitemap = robots?.sitemaps.some((link) => /^https?:\/\//i.test(link) && URL.canParse(link)) ? "declared" : await findSitemap(origin, signal, policy);
   return checkStore({ url: page.url, html: page.body, bytes: page.bytes, truncated: page.truncated, ms: page.ms, xRobots: page.xRobots, robots, sitemap });
 }

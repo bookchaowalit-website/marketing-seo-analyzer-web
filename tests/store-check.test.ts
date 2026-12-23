@@ -26,7 +26,7 @@ describe("scanPage", () => {
   });
   it("stays fast on hostile pages", () => {
     const started = performance.now();
-    for (const piece of ["<h1>", "<a href=\"", "<script>", "<!--", "<", "<a x=' ", "9", "</a", "<title>", "<img alt="]) scanPage(piece.repeat(Math.floor(1_000_000 / piece.length)));
+    for (const piece of ["<h1>", "<a href=\"", "<script>", "<!--", "<", "<a x=' ", "9", "</a", "<title>", "<img alt=", "<template>", "<template></template>"]) scanPage(piece.repeat(Math.floor(1_000_000 / piece.length)));
     expect(performance.now() - started).toBeLessThan(5000);
   });
   it("decodes entities and leaves unknown ones", () => expect(decodeEntities("&#3585;&#x0E01;&nbsp;&bogus;&#9999999;")).toBe("กก &bogus;&#9999999;"));
@@ -79,6 +79,19 @@ describe("checkStore", () => {
     for (const xRobots of ["googlebot: nofollow, noindex", "otherbot: nofollow, googlebot: none", "otherbot: nofollow\nnoindex", "max-snippet: 20, noindex"]) expect(state(page(GOOD, { xRobots }), "indexable"), xRobots).toBe("fail");
     for (const xRobots of ["otherbot: noindex", "otherbot: nofollow, noindex", "googlebot-news: noindex", "googlebot: nofollow, otherbot: noindex", "max-image-preview: none"]) expect(state(page(GOOD, { xRobots }), "indexable"), xRobots).toBe("pass");
   });
+  it("reads the date after which Google drops the page", () => {
+    const rule = (date: string) => `unavailable_after: ${date}`;
+    for (const date of ["2020-08-25", "25 Jun 2010 15:00:00 PST", "Friday, 25-Aug-2017 15:00:00 PST"]) {
+      expect(state(page(`${GOOD}<meta name="robots" content="${rule(date)}, nofollow">`), "indexable"), date).toBe("fail");
+      for (const xRobots of [rule(date), `googlebot: ${rule(date)}`]) expect(state(page(GOOD, { xRobots }), "indexable"), xRobots).toBe("fail");
+      expect(state(page(GOOD, { xRobots: `otherbot: ${rule(date)}` }), "indexable"), date).toBe("pass");
+    }
+    for (const date of ["2999-01-01", "someday"]) expect(state(page(GOOD, { xRobots: rule(date) }), "indexable"), date).toBe("pass");
+  });
+  it("skips everything in nested templates", () => {
+    expect(state(page(`<template><template>a</template><meta name="robots" content="noindex"></template>${GOOD}`), "indexable")).toBe("pass");
+    expect(scanPage("<template><template></template><h1>a</h1>").h1).toEqual([]);
+  });
   it("names the AI services that are shut out", () => {
     expect(page(GOOD, { robots: parseRobots("User-agent: OAI-SearchBot\nDisallow: /") }).items.find((item) => item.id === "ai-access")).toMatchObject({ state: "warn", detail: "ปิดกั้นอยู่: ChatGPT" });
   });
@@ -100,7 +113,7 @@ describe("checkStore", () => {
   });
   it("counts only what can be pressed as a buy button", () => {
     const action = (html: string) => state(page(html), "action");
-    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">']) expect(action(html), html).toBe("fail");
+    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>']) expect(action(html), html).toBe("fail");
     for (const html of ['<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
   });
   it("still reads the button and price at the end of a very long page", () => {

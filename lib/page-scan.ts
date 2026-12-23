@@ -48,6 +48,18 @@ function tagEnd(html: string, from: number): number {
   return -1;
 }
 
+/** Index of the closing tag of a <template>, past the templates inside it; -1 when it never closes. */
+function templateEnd(lower: string, from: number): number {
+  const tags = /<(\/?)template(?=[\s>/])/g;
+  tags.lastIndex = from;
+  let depth = 1;
+  for (let tag = tags.exec(lower); tag; tag = tags.exec(lower)) {
+    depth += tag[1] ? -1 : 1;
+    if (depth === 0) return tag.index;
+  }
+  return -1;
+}
+
 function collectTypes(node: unknown, into: Set<string>, depth = 0) {
   if (depth > 12 || node === null || typeof node !== "object") return;
   if (Array.isArray(node)) return node.forEach((item) => collectTypes(item, into, depth + 1));
@@ -119,6 +131,7 @@ export function scanPage(html: string): PageScan {
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
+    const disabled = "disabled" in attributes || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -128,14 +141,15 @@ export function scanPage(html: string): PageScan {
     } else if (name === "input") {
       const type = (attributes.type ?? "").toLowerCase();
       const label = type === "submit" || type === "button" ? attributes.value : type === "image" ? attributes.alt : "";
-      if (label) scan.buttons.push(tidy(label).slice(0, 500));
+      if (label && !disabled) scan.buttons.push(tidy(label).slice(0, 500));
     } else if (name === "h1" || name === "h2" || name === "a" || name === "button") {
       close(name);
+      if (disabled && name === "button") continue;
       const href = decodeEntities(attributes.href ?? "").trim();
-      open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], size: 0, href, isButton: name === "a" && href === "" && attributes.role?.toLowerCase() === "button" };
+      open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
     if (!RAW.has(name) || html[end - 1] === "/") continue;
-    const stop = lower.indexOf(`</${name}`, at);
+    const stop = name === "template" ? templateEnd(lower, at) : lower.indexOf(`</${name}`, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
     if (name === "title" && !scan.title) scan.title = tidy(content);
     if (name === "script") {
