@@ -28,7 +28,22 @@ const POLICY = /คืนสินค้า|คืนเงิน|เปลี�
 const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|\breviews?\b|testimonial/i;
 
 const clip = (text: string, size = 90) => (text.length > size ? `${text.slice(0, size)}…` : text);
-const blocksIndex = (value: string) => /\b(?:noindex|none)\b/i.test(value);
+// "max-image-preview: none" is about pictures, not about hiding the page.
+const blocksIndex = (value: string) => /(?<!:\s*)\b(?:noindex|none)\b/i.test(value);
+const RULE_WITH_VALUE = /^(?:max-snippet|max-image-preview|max-video-preview|unavailable_after)$/i;
+
+/** The X-Robots-Tag rules that Google follows. In "otherbot: nofollow, noindex" both rules belong to otherbot. */
+function googleHeaderRules(xRobots: string): string {
+  return xRobots.split("\n").flatMap((line) => {
+    let forGoogle = true;
+    return line.split(",").flatMap((part) => {
+      const scope = /^\s*([\w-]+)\s*:(.*)$/.exec(part);
+      const named = scope !== null && !RULE_WITH_VALUE.test(scope[1]);
+      if (named) forGoogle = scope[1].toLowerCase() === "googlebot";
+      return forGoogle ? [named ? scope[2] : part] : [];
+    });
+  }).join(",");
+}
 
 export function groupScore(items: Item[]): number | null {
   const counted = items.filter((item) => item.state !== "na");
@@ -46,10 +61,8 @@ export function checkStore(page: PageInput): StoreReport {
   const add = (group: Group, id: string, weight: number, name: string, [state, detail]: [State, string], why: string, fix: string) => items.push({ id, group, weight, name, state, detail, why, fix });
 
   const metaRobots = scan.metas.filter((tag) => /^(robots|googlebot)$/i.test(tag.name ?? "")).map((tag) => tag.content ?? "").join(",");
-  // "googlebot: noindex" speaks to Google; another crawler's own rule ("otherbot: noindex") does not.
-  const headerRobots = page.xRobots.split(",").filter((part) => !/^\s*(?!googlebot\b)[\w-]+\s*:\s*(?:noindex|none)/i.test(part)).join(",");
   const googleOpen = page.robots ? isAllowed(page.robots, "Googlebot", path) : null;
-  const hidden = blocksIndex(metaRobots) || blocksIndex(headerRobots);
+  const hidden = blocksIndex(metaRobots) || blocksIndex(googleHeaderRules(page.xRobots));
   add("found", "indexable", 10, "Google เปิดหน้านี้ได้",
     hidden ? ["fail", "หน้านี้สั่งห้าม Google แสดงผล (noindex)"] : googleOpen === false ? ["fail", "robots.txt ห้าม Google เข้าหน้านี้"] : googleOpen === null ? ["na", "อ่าน robots.txt ไม่ได้ จึงยังสรุปไม่ได้"] : ["pass", "ไม่พบคำสั่งห้าม"],
     "ถ้าปิดไว้ หน้านี้จะไม่ขึ้นบน Google แม้ทำอย่างอื่นดีหมด", "เอาคำสั่ง noindex หรือบรรทัด Disallow ที่ปิดหน้านี้ออก แล้วขอให้ Google เก็บหน้าใหม่ใน Search Console");
@@ -102,7 +115,7 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
-  const price = PRICE.test(scan.text) || scan.schemaTypes.some((type) => /^(Aggregate)?Offer$/.test(type));
+  const price = PRICE.test(scan.text) || scan.schemaPrice;
   add("buy", "price", 4, "เห็นราคา", price ? ["pass", "พบราคาในหน้า"] : ["warn", "ไม่พบราคาในหน้านี้"],
     "ไม่เห็นราคา หลายคนจะไปเทียบร้านอื่นก่อน", "ใส่ราคา หรืออย่างน้อย “เริ่มต้น … บาท” (ถ้าหน้านี้ไม่ใช่หน้าขาย ให้ลองตรวจลิงก์หน้าสินค้าแทน)");
 
@@ -114,7 +127,8 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "policy", 3, "บอกเรื่องส่งและคืนของ", policy ? ["pass", "พบข้อมูลการส่ง คืน หรือรับประกัน"] : ["warn", "ไม่พบในหน้านี้"],
     "ตอบข้อกังวลก่อนจ่ายเงิน: กี่วันถึง เสียหายทำยังไง", "ใส่ระยะเวลาส่งและเงื่อนไขคืนของสั้น ๆ พร้อมลิงก์ไปหน้านโยบาย");
 
-  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width|initial-scale\s*=\s*1(?![.\d])/i.test(meta("viewport")) ? ["pass", "ตั้งค่าแล้ว"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
+  const viewport = meta("viewport");
+  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width/i.test(viewport) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(viewport)?.[1]) === 1 ? ["pass", "ตั้งค่าแล้ว"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
 
   const heavy = page.truncated || page.bytes > 1_000_000;

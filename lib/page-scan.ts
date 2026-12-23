@@ -13,6 +13,8 @@ export type PageScan = {
   buttons: string[];
   schemaTypes: string[];
   brokenSchema: number;
+  /** The structured data holds a price with a figure, not just an offer without one. */
+  schemaPrice: boolean;
   scripts: string;
   text: string;
 };
@@ -53,9 +55,14 @@ function collectTypes(node: unknown, into: Set<string>, depth = 0) {
   for (const value of Object.values(record)) collectTypes(value, into, depth + 1);
 }
 
+function hasPrice(node: unknown, depth = 0): boolean {
+  if (depth > 12 || node === null || typeof node !== "object") return false;
+  return Object.entries(node).some(([key, value]) => (/^(?:price|lowPrice|highPrice)$/.test(key) && /^(?:number|string)$/.test(typeof value) && /\d/.test(String(value))) || hasPrice(value, depth + 1));
+}
+
 export function scanPage(html: string): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, scripts: "", text: "" };
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", text: "" };
   const types = new Set<string>();
   const scripts: string[] = [];
   const text: string[] = [];
@@ -124,7 +131,9 @@ export function scanPage(html: string): PageScan {
     if (name === "script") {
       if ((attributes.type ?? "").toLowerCase().includes("ld+json")) {
         try {
-          collectTypes(JSON.parse(content), types);
+          const data: unknown = JSON.parse(content);
+          collectTypes(data, types);
+          scan.schemaPrice ||= hasPrice(data);
         } catch {
           scan.brokenSchema += 1;
         }

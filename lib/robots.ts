@@ -2,12 +2,26 @@
 // matching path decides, and Allow wins a tie.
 
 type Rule = { allow: boolean; path: string };
-export type Robots = { groups: Map<string, Rule[]>; sitemaps: string[] };
+/** Each crawler points at the rule lists of the groups that name it. The lists are shared, never copied per crawler, so a file
+ * with thousands of crawlers and rules stays as small in memory as it is on the wire. */
+export type Robots = { groups: Map<string, Set<Rule[]>>; sitemaps: string[] };
+
+const encoder = new TextEncoder();
+
+/** One spelling for a path (RFC 9309, 2.2.2): Thai and other special characters as %XX, needless %XX of plain ones undone. */
+export function normalizePath(path: string): string {
+  return path
+    .replace(/%[0-9a-f]{2}/gi, (code) => {
+      const char = String.fromCharCode(parseInt(code.slice(1), 16));
+      return /[\w.~-]/.test(char) ? char : code.toUpperCase();
+    })
+    .replace(/[^\x21-\x7e]+|["<>`{}]/g, (run) => Array.from(encoder.encode(run), (byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`).join(""));
+}
 
 export function parseRobots(text: string): Robots {
-  const groups = new Map<string, Rule[]>();
+  const groups: Robots["groups"] = new Map();
   const sitemaps: string[] = [];
-  let agents: string[] = [];
+  let rules: Rule[] = [];
   let inRules = false;
   for (const raw of text.split(/\r\n|\r|\n/)) {
     const line = raw.split("#", 1)[0];
@@ -16,14 +30,15 @@ export function parseRobots(text: string): Robots {
     const key = line.slice(0, colon).trim().toLowerCase();
     const value = line.slice(colon + 1).trim();
     if (key === "user-agent") {
-      if (inRules) agents = [];
+      if (inRules) rules = [];
       inRules = false;
       const agent = value.toLowerCase();
-      agents.push(agent);
-      if (!groups.has(agent)) groups.set(agent, []);
+      const named = groups.get(agent);
+      if (named) named.add(rules);
+      else groups.set(agent, new Set([rules]));
     } else if (key === "allow" || key === "disallow") {
       inRules = true;
-      if (value !== "") for (const agent of new Set(agents)) groups.get(agent)?.push({ allow: key === "allow", path: value });
+      if (value !== "") rules.push({ allow: key === "allow", path: normalizePath(value) });
     } else if (key === "sitemap" && value !== "") sitemaps.push(value);
   }
   return { groups, sitemaps };
@@ -46,10 +61,10 @@ export function matchesPath(pattern: string, path: string): boolean {
 }
 
 export function isAllowed(robots: Robots, crawler: string, path: string): boolean {
-  const rules = robots.groups.get(crawler.toLowerCase()) ?? robots.groups.get("*") ?? [];
+  const target = normalizePath(path);
   let best: Rule | null = null;
-  for (const rule of rules) {
-    if (!matchesPath(rule.path, path)) continue;
+  for (const rules of robots.groups.get(crawler.toLowerCase()) ?? robots.groups.get("*") ?? []) for (const rule of rules) {
+    if (!matchesPath(rule.path, target)) continue;
     if (!best || rule.path.length > best.path.length || (rule.path.length === best.path.length && rule.allow)) best = rule;
   }
   return best?.allow ?? true;

@@ -46,9 +46,9 @@ describe("safeFetch", () => {
   it("follows a redirect, unzips and reports the final address", async () => {
     const base = await serve((req, res) => {
       if (req.url === "/") return void res.writeHead(301, { location: "/th" }).end();
-      res.writeHead(200, { "content-type": "text/html", "content-encoding": "gzip", "x-robots-tag": "noindex" }).end(gzipSync("<p>สวัสดี</p>"));
+      res.writeHead(200, { "content-type": "text/html", "content-encoding": "gzip", "x-robots-tag": ["otherbot: nofollow", "noindex"] }).end(gzipSync("<p>สวัสดี</p>"));
     });
-    expect(await get(base)).toMatchObject({ url: `${base}/th`, status: 200, body: "<p>สวัสดี</p>", xRobots: "noindex", truncated: false });
+    expect(await get(base)).toMatchObject({ url: `${base}/th`, status: 200, body: "<p>สวัสดี</p>", xRobots: "otherbot: nofollow\nnoindex", truncated: false });
   });
 
   it("stops at the size cap even when a small file unzips large", async () => {

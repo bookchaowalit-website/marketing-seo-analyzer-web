@@ -16,7 +16,7 @@ export class SafeFetchError extends Error {
   }
 }
 
-export type Fetched = { url: string; status: number; contentType: string; xRobots: string; body: string; bytes: number; truncated: boolean; ms: number };
+export type Fetched = { url: string; status: number; contentType: string; /** One line per X-Robots-Tag header: a crawler named in one header does not carry over to the next. */ xRobots: string; body: string; bytes: number; truncated: boolean; ms: number };
 
 /** Tests swap this to reach a server on localhost; the route always uses the default. */
 export type Policy = { allowAddress: (address: string) => boolean; allowPort: (port: string) => boolean };
@@ -154,7 +154,7 @@ export async function safeFetch(target: URL, options: { signal: AbortSignal; max
       }
       const contentType = header(response.headers["content-type"]);
       const { data, truncated } = await readCapped(response, maxBytes);
-      return { url: url.href, status, contentType, xRobots: header(response.headers["x-robots-tag"]), body: decodeBody(data, contentType), bytes: data.length, truncated, ms };
+      return { url: url.href, status, contentType, xRobots: (response.headersDistinct["x-robots-tag"] ?? []).join("\n"), body: decodeBody(data, contentType), bytes: data.length, truncated, ms };
     }
   } catch (error) {
     if (error instanceof SafeFetchError) throw error;
