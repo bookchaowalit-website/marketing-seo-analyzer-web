@@ -19,6 +19,8 @@ const CHALLENGE = /<title>\s*(?:just a moment|attention required|access denied|v
 async function readRobots(origin: string, signal: AbortSignal, policy: Policy): Promise<Robots | null> {
   try {
     const file = await safeFetch(new URL("/robots.txt", origin), { signal, maxBytes: MAX_ROBOTS, policy });
+    if (CHALLENGE.test(file.body.slice(0, 5000))) return null;
+    // A site that answers every address with its own page has no robots.txt.
     if (file.status === 200) return /^\s*<(?:!doctype|html)/i.test(file.body) ? parseRobots("") : parseRobots(file.body);
     // No file means no limits (RFC 9309); a server error means we do not know.
     return file.status >= 400 && file.status < 500 && file.status !== 429 && file.status !== 403 ? parseRobots("") : null;

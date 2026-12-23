@@ -91,6 +91,19 @@ describe("checkStore", () => {
   it("skips everything in nested templates", () => {
     expect(state(page(`<template><template>a</template><meta name="robots" content="noindex"></template>${GOOD}`), "indexable")).toBe("pass");
     expect(scanPage("<template><template></template><h1>a</h1>").h1).toEqual([]);
+    expect(scanPage("<h1>a<template>x<!-- <template> --><script>'<template>'</script><h1>no</h1></template>b</h1><h1>c</h1></template>").h1).toEqual(["ab", "c"]);
+  });
+  it("tells a visitor counter from Tag Manager and ads tags", () => {
+    const analytics = (script: string) => state(page(script), "analytics");
+    expect(analytics('<script src="https://www.googletagmanager.com/gtm.js?id=GTM-1"></script>')).toBe("na");
+    expect(analytics('<script src="https://www.googletagmanager.com/gtag/js?id=AW-1"></script><script>gtag("config","AW-1")</script>')).toBe("warn");
+    for (const script of ['<script src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>', "<script>gtag('config', 'G-1')</script>"]) expect(analytics(script), script).toBe("pass");
+  });
+  it("stays fast on a hostile robots tag and says in the copied report when only a part was read", () => {
+    const started = performance.now();
+    page(`<meta name="robots" content="${" ".repeat(19_000)}x">`.repeat(90));
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(formatStoreReport(page(GOOD, { truncated: true }))).toContain("2 MB แรก");
   });
   it("names the AI services that are shut out", () => {
     expect(page(GOOD, { robots: parseRobots("User-agent: OAI-SearchBot\nDisallow: /") }).items.find((item) => item.id === "ai-access")).toMatchObject({ state: "warn", detail: "ปิดกั้นอยู่: ChatGPT" });
@@ -113,7 +126,7 @@ describe("checkStore", () => {
   });
   it("counts only what can be pressed as a buy button", () => {
     const action = (html: string) => state(page(html), "action");
-    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>']) expect(action(html), html).toBe("fail");
+    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', '<a href="/buy" aria-disabled="true">ซื้อเลย</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>']) expect(action(html), html).toBe("fail");
     for (const html of ['<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
   });
   it("still reads the button and price at the end of a very long page", () => {

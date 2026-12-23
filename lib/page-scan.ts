@@ -19,7 +19,7 @@ export type PageScan = {
   text: string;
 };
 
-const RAW = new Set(["script", "style", "title", "textarea", "noscript", "template", "svg", "iframe"]);
+const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
@@ -48,18 +48,6 @@ function tagEnd(html: string, from: number): number {
   return -1;
 }
 
-/** Index of the closing tag of a <template>, past the templates inside it; -1 when it never closes. */
-function templateEnd(lower: string, from: number): number {
-  const tags = /<(\/?)template(?=[\s>/])/g;
-  tags.lastIndex = from;
-  let depth = 1;
-  for (let tag = tags.exec(lower); tag; tag = tags.exec(lower)) {
-    depth += tag[1] ? -1 : 1;
-    if (depth === 0) return tag.index;
-  }
-  return -1;
-}
-
 function collectTypes(node: unknown, into: Set<string>, depth = 0) {
   if (depth > 12 || node === null || typeof node !== "object") return;
   if (Array.isArray(node)) return node.forEach((item) => collectTypes(item, into, depth + 1));
@@ -79,6 +67,7 @@ export function scanPage(html: string): PageScan {
   const types = new Set<string>();
   const scripts: string[] = [];
   const text: string[] = [];
+  let templates = 0; // open <template>s: what is inside is not on the page
   // Text of the open heading, link or button; one of each can be open at a time.
   const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};
   const close = (name: string) => {
@@ -93,7 +82,7 @@ export function scanPage(html: string): PageScan {
     else scan[name].push(value);
   };
   const addText = (piece: string) => {
-    if (piece === "") return;
+    if (piece === "" || templates > 0) return;
     text.push(piece);
     for (const current of Object.values(open)) {
       if (current.size >= MAX_LABEL) continue;
@@ -126,12 +115,20 @@ export function scanPage(html: string): PageScan {
     at = end + 1;
     if (!name) continue;
     if (BLOCK.test(name)) addText(" ");
+    if (name === "template") templates = Math.max(0, templates + (closing ? -1 : 1));
     if (closing) {
-      close(name);
+      if (templates === 0) close(name);
+      continue;
+    }
+    if (templates > 0) {
+      if (!RAW.has(name)) continue;
+      const stop = lower.indexOf(`</${name}`, at); // a script's text may look like tags
+      if (stop < 0) break;
+      at = stop;
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
-    const disabled = "disabled" in attributes || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
+    const disabled = (name !== "a" && "disabled" in attributes) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -145,11 +142,11 @@ export function scanPage(html: string): PageScan {
     } else if (name === "h1" || name === "h2" || name === "a" || name === "button") {
       close(name);
       if (disabled && name === "button") continue;
-      const href = decodeEntities(attributes.href ?? "").trim();
+      const href = disabled ? "" : decodeEntities(attributes.href ?? "").trim();
       open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
     if (!RAW.has(name) || html[end - 1] === "/") continue;
-    const stop = name === "template" ? templateEnd(lower, at) : lower.indexOf(`</${name}`, at);
+    const stop = lower.indexOf(`</${name}`, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
     if (name === "title" && !scan.title) scan.title = tidy(content);
     if (name === "script") {

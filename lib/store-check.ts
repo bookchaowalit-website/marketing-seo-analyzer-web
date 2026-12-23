@@ -32,7 +32,7 @@ const REVIEW = /รีวิว|เสียงจากลูกค้า|ค�
 
 const clip = (text: string, size = 90) => (text.length > size ? `${text.slice(0, size)}…` : text);
 // "max-image-preview: none" is about pictures, not about hiding the page.
-const blocksIndex = (value: string) => /(?<!:\s*)\b(?:noindex|none)\b/i.test(value);
+const blocksIndex = (value: string) => /\b(?:noindex|none)\b(?<!:\s*(?:noindex|none))/i.test(value);
 const RULE_WITH_VALUE = /^(?:max-snippet|max-image-preview|max-video-preview|unavailable_after)$/i;
 
 /** The X-Robots-Tag rules that Google follows. In "otherbot: nofollow, noindex" both rules belong to otherbot. */
@@ -149,16 +149,18 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width/i.test(viewport) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(viewport)?.[1]) === 1 ? ["pass", "ตั้งค่าแล้ว"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
 
+  const tagManager = /googletagmanager\.com\/gtm|\bGTM-\w/i.test(scan.scripts);
   const heavy = page.truncated || page.bytes > 1_000_000;
   add("buy", "speed", 3, "หน้าเริ่มตอบเร็ว", page.ms > 4000 ? ["fail", `เริ่มตอบใน ${(page.ms / 1000).toFixed(1)} วินาที`] : page.ms > 1500 || heavy ? ["warn", heavy ? "โค้ดหน้าเว็บใหญ่กว่า 1 MB" : `เริ่มตอบใน ${(page.ms / 1000).toFixed(1)} วินาที`] : ["pass", `เริ่มตอบใน ${(page.ms / 1000).toFixed(1)} วินาที`],
     "ยิ่งรอนาน คนยิ่งปิดหน้า", "เปิดใช้แคชหรือย้ายไปโฮสต์ที่เร็วกว่า แล้ววัดละเอียดด้วย PageSpeed Insights (ค่านี้วัดครั้งเดียวจากเซิร์ฟเวอร์ของเรา ไม่ใช่จากมือถือลูกค้า)");
 
-  const analytics = /googletagmanager\.com|google-analytics\.com|\bgtag\s*\(|plausible\.io|posthog|matomo|clarity\.ms/i.test(scan.scripts);
-  add("measure", "analytics", 5, "นับคนเข้าเว็บ", analytics ? ["pass", "พบตัวนับคนเข้าเว็บ"] : ["warn", "ไม่พบในโค้ดหน้าแรก (อาจโหลดทีหลัง)"],
+  // Tag Manager and an ads tag (AW-) load from the same address as Analytics, so the ID (G-, UA-) decides.
+  const analytics = /google-analytics\.com|gtag\/js\?[^\s"']{0,200}\bid=(?:G|UA)-|\bgtag\s*\(\s*["']config["']\s*,\s*["'](?:G|UA)-|plausible\.io|posthog|matomo|clarity\.ms/i.test(scan.scripts);
+  add("measure", "analytics", 5, "นับคนเข้าเว็บ", analytics ? ["pass", "พบตัวนับคนเข้าเว็บ"] : tagManager ? ["na", "ใช้ Tag Manager จึงมองจากภายนอกไม่เห็น"] : ["warn", "ไม่พบในโค้ดหน้าแรก (อาจโหลดทีหลัง)"],
     "ไม่มีตัวเลข ก็ไม่รู้ว่าอะไรได้ผล", "ติดตั้ง Google Analytics 4 แล้วตั้งให้นับการซื้อหรือการกดทัก");
 
   const pixels = [/connect\.facebook\.net|\bfbq\s*\(/i.test(scan.scripts) && "Meta", /analytics\.tiktok\.com|\bttq\./i.test(scan.scripts) && "TikTok", /\bAW-\d/.test(scan.scripts) && "Google Ads"].filter(Boolean);
-  add("measure", "pixel", 3, "ตัววัดผลโฆษณา", pixels.length ? ["pass", `พบ ${pixels.join(", ")}`] : /googletagmanager\.com\/gtm/i.test(scan.scripts) ? ["na", "ใช้ Tag Manager จึงมองจากภายนอกไม่เห็น"] : ["warn", "ไม่พบของ Meta, TikTok หรือ Google Ads"],
+  add("measure", "pixel", 3, "ตัววัดผลโฆษณา", pixels.length ? ["pass", `พบ ${pixels.join(", ")}`] : tagManager ? ["na", "ใช้ Tag Manager จึงมองจากภายนอกไม่เห็น"] : ["warn", "ไม่พบของ Meta, TikTok หรือ Google Ads"],
     "ถ้ายิงโฆษณา ตัวนี้บอกว่าเงินก้อนไหนขายได้จริง", "ถ้ายิงโฆษณาอยู่ ให้ติดตั้ง Pixel ของช่องทางนั้น ถ้าไม่ได้ยิง ข้ามข้อนี้ได้");
 
   const card = [meta("og:title") && "ชื่อ", meta("og:image") && "รูป"].filter(Boolean);
@@ -188,6 +190,7 @@ export function formatStoreReport(report: StoreReport, sample = false): string {
   return [
     `ผลตรวจร้านออนไลน์${sample ? " (ร้านตัวอย่าง ไม่ใช่ร้านจริง)" : ""}: ${report.url}`,
     `คะแนน ${report.score}/100 — ${storeVerdict(report.score)}`,
+    ...(report.truncated ? ["หน้านี้ใหญ่มาก จึงตรวจเฉพาะ 2 MB แรก ข้อที่ว่าไม่พบอาจอยู่ท้ายหน้า"] : []),
     ...(top.length ? ["", "แก้ก่อน", ...top] : []),
     ...GROUPS.flatMap((group) => ["", group.name, ...report.items.filter((item) => item.group === group.id).map(line)]),
   ].join("\n");
