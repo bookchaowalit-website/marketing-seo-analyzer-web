@@ -18,7 +18,8 @@
 .sc-groups { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .sc-groups li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 15px; font-weight: 600; }
 .sc-groups small { grid-column: 1 / -1; color: var(--ds-muted); font-size: 13px; font-weight: 400; line-height: 1.5; }
-.sc .ds-meter > span { background: var(--ds-accent); } /* the tone colours are black ink, which a dark page hides */
+/* The tone colours are black ink, which a dark page hides; high-contrast mode keeps the shell's own bar. */
+@media (forced-colors: none) { .sc .ds-meter[data-tone] span { background: var(--ds-accent); } }
 .sc-top { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: fix; }
 .sc-top li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 2px 12px; counter-increment: fix; }
 .sc-top li::before { content: counter(fix); grid-row: 1 / span 3; font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--ds-accent); }
