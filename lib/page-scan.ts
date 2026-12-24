@@ -32,6 +32,8 @@ const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|as
 const STRONG = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|search|hgroup|details|dialog|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|button|p|h[1-6]|object|marquee|applet|select)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
 const STYLING = /^(a|nobr|b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
+/** Tags of formulas (MathML). */
+const FORMULA = /^(math|mi|mn|mo|ms|mtext|mspace|mrow|mfrac|msqrt|mroot|mstyle|merror|mpadded|mphantom|menclose|msub|msup|msubsup|munder|mover|munderover|mmultiscripts|mprescripts|mtable|mtr|mtd|maction|none|semantics|annotation|annotation-xml)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
 const MAX_LABEL = 2000;
@@ -109,6 +111,7 @@ export function scanPage(html: string): PageScan {
       endFrom(Math.max(...above.map(lastPlace)) + 1); // a new cell or row ends the one before it
     }
     if (name === "form" && lastPlace("form") >= 0) return; // so is a form inside a form
+    if (name === "select" && lastPlace(name) > Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"))) return closeBox(name); // a list inside a list only ends it
     if (CLOSES_P.test(name) && lastPlace("p") > lastPlace("button")) closeBox("p"); // a paragraph holds no other box
     if (NOT_BOX.test(name)) return;
     if (name === "a" || name === "nobr") closeBox(name); // a link holds no other link
@@ -128,8 +131,8 @@ export function scanPage(html: string): PageScan {
   };
   const closeBox = (name: string) => {
     const place = HEADINGS.includes(name) ? Math.max(...HEADINGS.map(lastPlace)) : lastPlace(name); // any heading's end tag ends the open one
-    // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and a weak one does not end a stronger box.
-    const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
+    // As in a browser, an end tag does not reach out of a table, its cell or a list of choices, </li> not out of an inner list, and a weak one does not end a stronger box.
+    const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"), lastPlace("select"));
     const held = !STRONG.test(name) && !STYLING.test(name) ? strong.at(-1) ?? -1 : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < held || place < list) return;
@@ -207,8 +210,9 @@ export function scanPage(html: string): PageScan {
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     if (name === "button") closeBox(name); // a button holds no other button
+    if (name === "input") closeBox("select"); // nor a list of choices a field
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    const empty = html[end - 1] === "/" && (name === "math" || lastPlace("math") >= 0); // only formulas can end a tag with "/>"
+    const empty = FORMULA.test(name) && html[end - 1] === "/" && (/[\s"']/.test(html[end - 2]) || end - 2 === start + name.length); // only a formula's tag can end with "/>"
     if ((!RAW.has(name) || name === "xmp") && !empty) openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
