@@ -311,3 +311,37 @@ describe("POST /api/store-check", () => {
     expect((await send("{", "2.2.2.2")).status).toBe(400);
   });
 });
+
+// Every case here is a wrong answer the check gave on a real Thai shop.
+describe("what real shops do", () => {
+  const detail = (html: string, id: string) => page(html).items.find((item) => item.id === id)!.detail;
+  it("does not take joining a members' club or the staff for buying", () => {
+    for (const text of ["สมัครสมาชิก", "สมัครงาน", "สมัครใหม่", "เข้าสู่ระบบ / สมัครสมาชิก"]) expect(state(page(`<a href="/x">${text}</a>`), "action"), text).toBe("fail");
+    for (const text of ["สมัครเรียน", "ช้อปเลย", "ช็อปเลย", "Shop", "สมัครสมาชิกและสั่งซื้อ"]) expect(state(page(`<a href="/x"> ${text} </a>`), "action"), text).toBe("pass");
+    expect(state(page('<a href="/x">Shopping bag</a>'), "action")).toBe("fail");
+  });
+  it("does not take a cart to look over for customer reviews", () => {
+    expect(state(page("<h6>Review Cart</h6><p>Review your order</p>"), "reviews")).toBe("warn");
+    expect(state(page("<p>128 reviews</p>"), "reviews")).toBe("pass");
+  });
+  it("finds the chat of a widget in its script, but not a share or login address", () => {
+    const script = (url: string) => page(`<script>var c={"value":${JSON.stringify(url).replaceAll("/", "\\/")}}</script>`);
+    for (const url of ["https://m.me/shop", "https://line.me/R/ti/p/@shop", "https://page.line.me/shop", "https://lin.ee/abc", "https://wa.me/6681"]) expect(state(script(url), "contact"), url).toBe("pass");
+    for (const url of ["https://m.me/", "https://line.me/R/msg/text/?a", "https://access.line.me/oauth2/v2.1/authorize"]) expect(state(script(url), "contact"), url).toBe("fail");
+    expect(state(page('<a href="https://access.line.me/oauth2/v2.1/authorize">LINE</a>'), "contact")).toBe("fail");
+  });
+  it("says it cannot be sure when a script draws the page or adds the buttons", () => {
+    const drawn = '<div id="__next"><p>ร้าน</p></div>';
+    expect([state(page(drawn), "action"), state(page(drawn), "contact"), state(page(drawn), "price")]).toEqual(["warn", "warn", "warn"]);
+    expect(detail(drawn, "action")).toContain("อาจโหลดทีหลัง");
+    expect(state(page('<script>var t={"add":"\\u0e43\\u0e2a\\u0e48\\u0e15\\u0e30\\u0e01\\u0e23\\u0e49\\u0e32"}</script>'), "action")).toBe("warn");
+    expect(state(page("<p>ร้าน</p>"), "action")).toBe("fail");
+  });
+  it("does not blame a shop that sets the phone width with a script", () => {
+    expect(state(page(`<script>document.write('<meta name="viewport" content="width=375">')</script>`), "mobile")).toBe("na");
+    expect(state(page('<meta name="viewport" content="width=1280"><script>x="<meta name=\'viewport\'"</script>'), "mobile")).toBe("fail");
+  });
+  it("names structured data that is broken next to some that works", () => {
+    expect(detail('<script type="application/ld+json">{"@type":"Organization",}</script><script type="application/ld+json">{"@type":"VideoObject"}</script>', "schema")).toContain("1 ชุดเขียนผิดรูปแบบ");
+  });
+});
