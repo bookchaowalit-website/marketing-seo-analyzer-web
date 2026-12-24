@@ -21,7 +21,7 @@ export const GROUPS: { id: Group; name: string; about: string }[] = [
 const AI_CRAWLERS = [["OAI-SearchBot", "ChatGPT"], ["PerplexityBot", "Perplexity"], ["Claude-SearchBot", "Claude"]] as const;
 const SHOP_TYPES = /^(Product|ProductGroup|Offer|AggregateOffer|Organization|OnlineStore|OnlineBusiness|Store|LocalBusiness|Restaurant|.*Store)$/;
 /** The same chats written inside a script, for shops whose chat button is added by a widget. */
-const CHAT_IN_SCRIPT = /^https?:\/\/(?:(?:page\.)?line\.me\/(?:R\/)?(?:ti\/p\/)?[@~\w]|lin\.ee\/\w|m\.me\/\w|wa\.me\/\d)/i;
+const CHAT_IN_SCRIPT = /^https?:\/\/(?:line\.me\/(?:R\/)?(?:ti\/p\/)[@~%\w]|page\.line\.me\/[@\w]|lin\.ee\/\w|m\.me\/\w|wa\.me\/\d)/i;
 const CHAT_HOST = /(?:^|\.)(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)$/;
 const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
@@ -130,11 +130,13 @@ export function checkStore(page: PageInput): StoreReport {
 
   const links = scan.anchors.filter((anchor) => anchor.href !== ""); // without an address there is nothing to press
   const scripts = scan.scripts.replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
-  const drawnLater = scan.drawnLater || scan.scripts.includes("__NUXT__"); // what is missing from the HTML may still be on the screen
+  const drawnLater = scan.loading || (scan.appBox && scan.text.length < 200); // what is missing from the HTML may still be on the screen
   const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
-  const chat = links.some((link) => opensChat(link.href, url)) || (scripts.match(/https?:\/\/[^\s"'`<>]+/gi) ?? []).some((link) => CHAT_IN_SCRIPT.test(link) && opensChat(link, url)); // whole addresses: a share link may carry a chat address inside
+  const chat = links.some((link) => opensChat(link.href, url));
+  // Whole addresses: a share link may carry a chat address inside. An address in a script does not prove there is a button.
+  const chatInScript = (scripts.match(/https?:\/\/[^\s"'`<>]+/gi) ?? []).some((link) => CHAT_IN_SCRIPT.test(link) && opensChat(link, url));
   const contact = links.some((link) => /^mailto:[^?]*@/i.test(link.href) || /ติดต่อ|contact/i.test(link.text));
-  add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
+  add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
   const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text));
@@ -154,7 +156,7 @@ export function checkStore(page: PageInput): StoreReport {
     "ตอบข้อกังวลก่อนจ่ายเงิน: กี่วันถึง เสียหายทำยังไง", "ใส่ระยะเวลาส่งและเงื่อนไขคืนของสั้น ๆ พร้อมลิงก์ไปหน้านโยบาย");
 
   const viewport = meta("viewport");
-  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width/i.test(viewport) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(viewport)?.[1]) === 1 ? ["pass", "ตั้งค่าแล้ว"] : !viewport && /<meta\b[^>]{0,200}\bname=\\?["']?viewport\\?["'\s]/i.test(scan.scripts) ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
+  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width/i.test(viewport) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(viewport)?.[1]) === 1 ? ["pass", "ตั้งค่าแล้ว"] : !viewport && /<meta\s(?:[^>]{0,200}\s)?name=\\?["']?viewport\\?["'\s]/i.test(scan.scripts) ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
 
   const tagManager = /googletagmanager\.com\/gtm|\bGTM-\w/i.test(scan.scripts);

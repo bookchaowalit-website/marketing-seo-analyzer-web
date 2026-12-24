@@ -324,22 +324,25 @@ describe("what real shops do", () => {
     expect(state(page("<h6>Review Cart</h6><p>Review your order</p>"), "reviews")).toBe("warn");
     for (const html of ["<p>128 reviews</p>", "<h2>Customer reviews</h2><button>Order now</button>", "<h2>Customer review</h2><button>Order now</button>"]) expect(state(page(html), "reviews"), html).toBe("pass");
   });
-  it("finds the chat of a widget in its script, but not a share or login address", () => {
+  it("says a chat address in a script may have a button, but not a share, login or policy address", () => {
     const script = (url: string) => page(`<script>var c={"value":${JSON.stringify(url).replaceAll("/", "\\/")}}</script>`);
-    for (const url of ["https://m.me/shop", "https://line.me/R/ti/p/@shop", "https://page.line.me/shop", "https://lin.ee/abc", "https://wa.me/6681"]) expect(state(script(url), "contact"), url).toBe("pass");
-    for (const url of ["https://m.me/", "https://line.me/R/msg/text/?a", "https://social-plugins.line.me/lineit/share?url=https://line.me/R/ti/p/@shop", "https://access.line.me/oauth2/v2.1/authorize"]) expect(state(script(url), "contact"), url).toBe("fail");
+    for (const url of ["https://m.me/shop", "https://line.me/R/ti/p/@shop", "https://page.line.me/shop", "https://lin.ee/abc", "https://wa.me/6681"]) expect(state(script(url), "contact"), url).toBe("warn");
+    for (const url of ["https://m.me/", "https://line.me/en/terms/policy/", "https://line.me/R/msg/text/?a", "https://social-plugins.line.me/lineit/share?url=https://line.me/R/ti/p/@shop", "https://access.line.me/oauth2/v2.1/authorize"]) expect(state(script(url), "contact"), url).toBe("fail");
     expect(state(page('<a href="https://access.line.me/oauth2/v2.1/authorize">LINE</a>'), "contact")).toBe("fail");
   });
-  it("says it cannot be sure when a script draws the page or adds the buttons", () => {
-    const drawn = '<div id="__next"><p>ร้าน</p></div>';
-    expect([state(page(drawn), "action"), state(page(drawn), "contact"), state(page(drawn), "price")]).toEqual(["warn", "warn", "warn"]);
-    expect(detail(drawn, "action")).toContain("อาจโหลดทีหลัง");
+  it("says it cannot be sure when part of the page is still to load", () => {
+    for (const html of ['<div id="__next"></div>', `<div id="__next">${"ร้านแก้ว ".repeat(50)}<span class="MuiSkeleton-root"></span></div>`, '<ul aria-busy="true"></ul>']) {
+      expect([state(page(html), "action"), state(page(html), "contact"), state(page(html), "price")], html).toEqual(["warn", "warn", "warn"]);
+      expect(detail(html, "action")).toContain("อาจโหลดทีหลัง");
+    }
+    const full = `<div id="__next">${"ร้านแก้ว ".repeat(50)}</div>`;
+    expect([state(page(full), "action"), state(page(full), "contact")]).toEqual(["fail", "fail"]);
     expect(state(page('<script>var t={"add":"\\u0e43\\u0e2a\\u0e48\\u0e15\\u0e30\\u0e01\\u0e23\\u0e49\\u0e32"}</script>'), "action")).toBe("warn");
     for (const html of ["<p>ร้าน</p>", '<!-- <div id="__next"> --><p>ร้าน</p>']) expect(state(page(html), "action"), html).toBe("fail");
   });
   it("does not blame a shop that sets the phone width with a script", () => {
     expect(state(page(`<script>document.write('<meta name="viewport" content="width=375">')</script>`), "mobile")).toBe("na");
-    expect(state(page(`<script>f.innerHTML='<input name="viewport-mode"><meta name="viewport-x">'</script>`), "mobile")).toBe("fail");
+    expect(state(page(`<script>f.innerHTML='<input name="viewport-mode"><meta name="viewport-x"><meta data-name="viewport">'</script>`), "mobile")).toBe("fail");
     expect(state(page('<meta name="viewport" content="width=1280"><script>x="<meta name=\'viewport\'"</script>'), "mobile")).toBe("fail");
   });
   it("names structured data that is broken next to some that works", () => {
