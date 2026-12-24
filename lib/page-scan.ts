@@ -212,7 +212,8 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (STYLING.test(name) && place > (strong.at(-1) ?? -1)) {
       endFrom(place, place);
     } else if (name === "form" || STYLING.test(name)) {
-      boxes[place].name = "";
+      hiding -= boxes[place].hides;
+      Object.assign(boxes[place], { name: "", hides: 0 });
       if (name === "form") strong.splice(strong.lastIndexOf(place), 1);
       else endPlain(place + 1);
     } else {
@@ -337,7 +338,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
         }
       } else {
         scripts.push(attributes.src ?? "", content);
-        if (/^\s*(?:$|module\s*$|(?:text|application)\/(?:x-)?(?:java|ecma)script)/i.test(attributes.type ?? "")) code.push(content);
+        if (!("src" in attributes) && /^\s*(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script)?\s*$/i.test(attributes.type ?? "")) code.push(content);
       }
     }
     if (stop < 0) break;

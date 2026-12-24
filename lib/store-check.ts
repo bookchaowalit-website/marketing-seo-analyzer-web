@@ -34,7 +34,7 @@ const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd t
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
 const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
-const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|\breviews\b|customer review|\breview\b(?!\s+(?:your\s+)?(?:cart|bag|order))|testimonial/i;
+const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|\breviews\b|customer review|\breview\b(?!\s+(?:cart|bag|your\s+(?:cart|bag|order)))|testimonial/i;
 
 const clip = (text: string, size = 90) => (text.length > size ? `${text.slice(0, size)}…` : text);
 // "max-image-preview: none" is about pictures, not about hiding the page.
