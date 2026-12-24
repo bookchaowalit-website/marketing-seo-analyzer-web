@@ -38,8 +38,8 @@ const NO_STYLE = /^(base|basefont|bgsound|link|meta|param|source|track|col|colgr
 const APART = /^(caption|td|th|object|marquee|applet)$/;
 /** An end tag inside one of these does not reach out of it. */
 const EDGE = /^(table|caption|td|th|select|object|marquee|applet)$/;
-/** Tags of formulas (MathML), not followed as open boxes either: they hold no fieldset, and a page tag such as <div> ends the formula. */
-const FORMULA = /^(math|mi|mn|mo|ms|mtext|mspace|mrow|mfrac|msqrt|mroot|mstyle|merror|mpadded|mphantom|menclose|msub|msup|msubsup|munder|mover|munderover|mmultiscripts|mprescripts|mtable|mtr|mtd|maction|none|semantics|annotation|annotation-xml)$/;
+/** Tags of formulas (MathML) and pictures (SVG), not followed as open boxes either: they hold no fieldset, and a page tag such as <div> ends them. */
+const DRAWN = /^(math|mi|mn|mo|ms|mtext|mspace|mrow|mfrac|msqrt|mroot|mstyle|merror|mpadded|mphantom|menclose|msub|msup|msubsup|munder|mover|munderover|mmultiscripts|mprescripts|mtable|mtr|mtd|maction|none|semantics|annotation|annotation-xml|g|defs|use|symbol|path|rect|circle|ellipse|line|polyline|polygon|text|tspan|textpath|clippath|mask|pattern|marker|lineargradient|radialgradient|stop|filter|fe(?!ncedframe)[a-z]+|animate|animatetransform|animatemotion|mpath|set|view|foreignobject|desc|metadata)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
 const MAX_LABEL = 2000;
@@ -74,12 +74,6 @@ function rawEnd(lower: string, name: string, from: number): number {
   let at = lower.indexOf(tag, from);
   while (at >= 0 && !/[\s/>]/.test(lower[at + tag.length] ?? "")) at = lower.indexOf(tag, at + tag.length);
   return at;
-}
-
-/** After <svg height=24/>, where the "/" belongs to the value and the picture is still open: does a page tag end it before </svg> does? */
-function leavesSvg(lower: string, from: number): boolean {
-  const next = /<(\/svg|b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)[\s/>]/.exec(lower.slice(from, from + 2000));
-  return next !== null && next[1] !== "/svg";
 }
 
 function collectTypes(node: unknown, into: Set<string>, depth = 0) {
@@ -177,7 +171,7 @@ export function scanPage(html: string): PageScan {
       }
     }
     if (CLOSES_P.test(name) && lastPlace("p") > lastPlace("button")) closeBox("p"); // a paragraph holds no other box
-    if (NOT_BOX.test(name) || FORMULA.test(name)) return NO_STYLE.test(name) || name === "hr" ? undefined : reopen();
+    if (NOT_BOX.test(name) || DRAWN.test(name)) return NO_STYLE.test(name) || name === "hr" ? undefined : reopen();
     if (name === "a" || name === "nobr") closeBox(name); // a link holds no other link
     if (/^opt(ion|group)$/.test(name) && boxes.at(-1)?.name === "option") endFrom(boxes.length - 1); // nor a choice another choice
     if (HEADINGS.includes(name) && HEADINGS.includes(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // nor a heading another heading
@@ -267,8 +261,7 @@ export function scanPage(html: string): PageScan {
       closeBox(name);
       continue;
     }
-    // Only an <svg> can end with "/>"; <script/> and <xmp/> stay open.
-    const empty = name === "svg" && html[end - 1] === "/" && (!/=\s*[^\s"'][^\s"']*$/.test(html.slice(Math.max(start, end - 200), end)) || leavesSvg(lower, at));
+    const empty = html[end - 1] === "/" && name !== "xmp"; // HTML ends only an <svg/> there, but XHTML pages end any tag, and reading on loses less than stopping
     if (templates > 0) {
       if (!RAW.has(name) || empty) continue;
       const stop = rawEnd(lower, name, at); // a script's text may look like tags
