@@ -29,9 +29,12 @@ const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
-const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free)(?!\s*(?:ค่า|จัดส่ง|ส่ง)))/gi;
+const JOIN_FREE = /สมัคร(?:รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free)(?!\s*(?:ค่า|จัดส่ง|ส่ง)))/gi;
+/** A job, unless the button names a price to pay: "สมัครงาน Expo 500 บาท". */
+const JOB = /สมัครงาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))/g;
+const WAGE = /เงินเดือน|รายได้|ค่าแรง|ค่าจ้าง/;
 // An amount right after one of these words is a gift or a discount, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
-const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม|ราคา)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*(?:[฿$€£¥]|THB|USD)?\s*\d[\d,.]*\s*(?:บาท|[฿$€£¥]|THB|USD|ดอลลาร์)?/gi;
+const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*(?:[฿$€£¥]|THB|USD)?\s*\d[\d,.]*\s*(?:บาท|[฿$€£¥]|THB|USD|ดอลลาร์)?/gi;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
@@ -193,9 +196,9 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const labels = [...scan.buttons, ...links.map((link) => link.text)].filter((text) => text.length <= 60 && !GUIDE.test(text)).map((text) => text.replace(JOIN_FREE, ""));
+  const labels = [...scan.buttons, ...links.map((link) => link.text)].filter((text) => text.length <= 60 && !GUIDE.test(text)).map((text) => (PRICE.test(text) && !WAGE.test(text) ? text : text.replace(JOB, "")).replace(JOIN_FREE, ""));
   const action = labels.find((text) => BUY.test(PRICE.test(text.replace(GIFT, " ")) ? text : text.replace(JOIN_CLUB, "")));
-  const club = labels.find((text) => text.search(JOIN_CLUB) >= 0 && !/ฟรี|\bfree\b/i.test(text));
+  const club = labels.find((text) => text.search(JOIN_CLUB) >= 0);
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 120), index).replace(/<\/?(?:strong|b|em|i|u|span|mark|small)\b[^<>]*>/gi, "").replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
     return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button
@@ -203,7 +206,7 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : club ? ["warn", `พบแต่ “${club.trim()}” ถ้าเป็นการสมัครแบบเสียเงิน ข้ามข้อนี้ได้ ถ้าไม่ใช่ ควรมีปุ่มซื้อหรือจอง`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
-  const price = PRICE.test(scan.text) || scan.schemaPrice;
+  const price = PRICE.test(scan.text.replace(GIFT, " ")) || scan.schemaPrice;
   add("buy", "price", 4, "เห็นราคา", price ? ["pass", "พบราคาในหน้า"] : ["warn", drawnLater ? later : "ไม่พบราคาในหน้านี้"],
     "ไม่เห็นราคา หลายคนจะไปเทียบร้านอื่นก่อน", "ใส่ราคา หรืออย่างน้อย “เริ่มต้น … บาท” (ถ้าหน้านี้ไม่ใช่หน้าขาย ให้ลองตรวจลิงก์หน้าสินค้าแทน)");
 
