@@ -198,6 +198,8 @@ describe("checkStore", () => {
       `<table><caption><fieldset disabled><tr><td>${buy}</table>`,
       `<fieldset disabled><math><div></div><legend>${buy}</legend></math></fieldset>`,
       `<svg class="cart"/>${buy}`,
+      `<svg width=24 height=24/><div>${buy}</div>`,
+      `<fieldset disabled><svg height=24/><path d="M0"/></svg><legend>${buy}</legend></fieldset>`,
       `<template><svg/></template>${buy}`,
       `<fieldset disabled><math /><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math><mspace/></math><legend>${buy}</legend></fieldset>`,

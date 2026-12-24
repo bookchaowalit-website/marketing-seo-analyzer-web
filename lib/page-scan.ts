@@ -76,6 +76,12 @@ function rawEnd(lower: string, name: string, from: number): number {
   return at;
 }
 
+/** After <svg height=24/>, where the "/" belongs to the value and the picture is still open: does a page tag end it before </svg> does? */
+function leavesSvg(lower: string, from: number): boolean {
+  const next = /<(\/svg|b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)[\s/>]/.exec(lower.slice(from, from + 2000));
+  return next !== null && next[1] !== "/svg";
+}
+
 function collectTypes(node: unknown, into: Set<string>, depth = 0) {
   if (depth > 12 || node === null || typeof node !== "object") return;
   if (Array.isArray(node)) return node.forEach((item) => collectTypes(item, into, depth + 1));
@@ -261,8 +267,8 @@ export function scanPage(html: string): PageScan {
       closeBox(name);
       continue;
     }
-    // Only an <svg> can end with "/>", and not when the "/" belongs to a bare value; <script/> and <xmp/> stay open.
-    const empty = name === "svg" && html[end - 1] === "/" && !/=\s*[^\s"'][^\s"']*$/.test(html.slice(Math.max(start, end - 200), end));
+    // Only an <svg> can end with "/>"; <script/> and <xmp/> stay open.
+    const empty = name === "svg" && html[end - 1] === "/" && (!/=\s*[^\s"'][^\s"']*$/.test(html.slice(Math.max(start, end - 200), end)) || leavesSvg(lower, at));
     if (templates > 0) {
       if (!RAW.has(name) || empty) continue;
       const stop = rawEnd(lower, name, at); // a script's text may look like tags
