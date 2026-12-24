@@ -21,7 +21,7 @@ export const GROUPS: { id: Group; name: string; about: string }[] = [
 const AI_CRAWLERS = [["OAI-SearchBot", "ChatGPT"], ["PerplexityBot", "Perplexity"], ["Claude-SearchBot", "Claude"]] as const;
 const SHOP_TYPES = /^(Product|ProductGroup|Offer|AggregateOffer|Organization|OnlineStore|OnlineBusiness|Store|LocalBusiness|Restaurant|.*Store)$/;
 /** The same chats written inside a script, for shops whose chat button is added by a widget. */
-const CHAT_IN_SCRIPT = /^https?:\/\/(?:line\.me\/(?:R\/)?(?:ti\/p\/)[@~%\w]|page\.line\.me\/[@\w]|lin\.ee\/\w|m\.me\/\w|wa\.me\/\d)/i;
+const CHAT_IN_SCRIPT = /^https?:\/\/(?:line\.me\/(?:R\/)?(?:ti\/p\/)[@~%\w]|page\.line\.me\/[@\w]|lin\.ee\/\w|m\.me\/\w|wa\.me\/\d|api\.whatsapp\.com\/send\/?\?(?:[^#]*&)?phone=\d)/i;
 const CHAT_HOST = /(?:^|\.)(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)$/;
 const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
@@ -34,7 +34,7 @@ const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd t
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
 const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
-const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|\breviews\b|customer review|\breview\b(?!\s+(?:cart|bag|your\s+(?:cart|bag|order)))|testimonial/i;
+const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|testimonial/i;
 
 const clip = (text: string, size = 90) => (text.length > size ? `${text.slice(0, size)}…` : text);
 // "max-image-preview: none" is about pictures, not about hiding the page.
@@ -152,7 +152,9 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "price", 4, "เห็นราคา", price ? ["pass", "พบราคาในหน้า"] : ["warn", drawnLater ? later : "ไม่พบราคาในหน้านี้"],
     "ไม่เห็นราคา หลายคนจะไปเทียบร้านอื่นก่อน", "ใส่ราคา หรืออย่างน้อย “เริ่มต้น … บาท” (ถ้าหน้านี้ไม่ใช่หน้าขาย ให้ลองตรวจลิงก์หน้าสินค้าแทน)");
 
-  const review = REVIEW.test(scan.text) || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
+  // "Review cart" is a step of paying. Only a label of its own is left out: "Review" may be a heading above "Cart was easy to use".
+  const payLabels = page.html.match(/>\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*</gi)?.length ?? 0;
+  const review = REVIEW.test(scan.text) || (scan.text.match(/\breviews?\b/gi)?.length ?? 0) > payLabels || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
   add("buy", "reviews", 4, "มีรีวิวจากลูกค้า", review ? ["pass", "พบส่วนที่พูดถึงรีวิว"] : ["warn", "ไม่พบรีวิวในหน้านี้"],
     "คนที่ยังไม่รู้จักร้าน เชื่อคำของลูกค้าคนอื่นมากกว่าคำโฆษณา", "วางรีวิวจริง 2–3 ข้อความใกล้ปุ่มซื้อ (ใช้รีวิวจริงที่ลูกค้าอนุญาตเท่านั้น)");
 
@@ -163,7 +165,7 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = viewport ? [] : (scan.code.replace(/\/\*[^*]{0,2000}\*\/|(?<![^\s;{}])\/\/[^\n]*/g, " ").match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const tags = fitsPhone(viewport) ? [] : (scan.code.replace(/\/\*[^*]{0,2000}\*\/|(?<![^\s;{}])\/\/[^\n]*/g, " ").match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
   const maybePhone = tags.flatMap((tag) => scanPage(`${tag.replaceAll("\\", "")}>`).metas).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";

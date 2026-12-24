@@ -322,11 +322,11 @@ describe("what real shops do", () => {
   });
   it("does not take a cart to look over for customer reviews", () => {
     expect(state(page("<h6>Review Cart</h6><p>Review your order</p>"), "reviews")).toBe("warn");
-    for (const html of ["<p>128 reviews</p>", "<h2>Customer reviews</h2><button>Order now</button>", "<h2>Customer review</h2><button>Order now</button>", "<h2>Review</h2><p>Order was easy.</p>"]) expect(state(page(html), "reviews"), html).toBe("pass");
+    for (const html of ["<p>128 reviews</p>", "<h2>Customer reviews</h2><button>Order now</button>", "<h2>Customer review</h2><button>Order now</button>", "<h2>Review</h2><p>Order was easy.</p>", "<h2>Review</h2><p>Cart was easy to use</p>", "<h6>Review Cart</h6><h2>Reviews</h2>"]) expect(state(page(html), "reviews"), html).toBe("pass");
   });
   it("says a chat address in a script may have a button, but not a share, login or policy address", () => {
     const script = (url: string) => page(`<script>var c={"value":${JSON.stringify(url).replaceAll("/", "\\/")}}</script>`);
-    for (const url of ["https://m.me/shop", "https://line.me/R/ti/p/@shop", "https://page.line.me/shop", "https://lin.ee/abc", "https://wa.me/6681"]) expect(state(script(url), "contact"), url).toBe("warn");
+    for (const url of ["https://m.me/shop", "https://line.me/R/ti/p/@shop", "https://page.line.me/shop", "https://lin.ee/abc", "https://wa.me/6681", "https://api.whatsapp.com/send?phone=6681"]) expect(state(script(url), "contact"), url).toBe("warn");
     for (const url of ["https://m.me/", "https://line.me/en/terms/policy/", "https://line.me/R/msg/text/?a", "/share?text=contact:https://lin.ee/abc", "/share?url=https://line.me/R/ti/p/@shop", "https://social-plugins.line.me/lineit/share?url=https://line.me/R/ti/p/@shop", "https://access.line.me/oauth2/v2.1/authorize"]) expect(state(script(url), "contact"), url).toBe("fail");
     expect(state(page('<a href="https://access.line.me/oauth2/v2.1/authorize">LINE</a>'), "contact")).toBe("fail");
   });
@@ -341,7 +341,7 @@ describe("what real shops do", () => {
     expect(state(page(`<script>var t = ["How to", "Add to cart"]</script>`), "action")).toBe("warn");
     for (const html of ['<svg class="skeleton"></svg>', '<svg aria-busy="true"/>', '<body style="display:none"><p class="skeleton"></p></body>']) expect(state(page(full + html), "action"), html).toBe("warn");
     for (const gone of ['<div style="display:none;display:block"><i class="skeleton"></i></div>', "<form hidden></form>", "<b hidden>x</b>", "<div hidden><form hidden></form></div>", "<form hidden><b hidden></form></b>"]) expect(state(page(`${full}${gone}<div class="skeleton"></div>`), "action"), gone).toBe("warn");
-    for (const rest of ["", '<dialog><p class="skeleton"></p></dialog>', '<div style="display: /* later */ none"><p class="skeleton"></p></div>', '<div hidden class="skeleton"></div>', '<div class="skeleton" style="display: none"></div>', '<section hidden><div><p class="skeleton"></p></div></section>', '<div style="display:none"><b><i aria-busy="true"></i></b></div>',
+    for (const rest of ["", '<div hidden><div id="__next"></div></div>', '<dialog><p class="skeleton"></p></dialog>', '<div style="display: /* later */ none"><p class="skeleton"></p></div>', '<div hidden class="skeleton"></div>', '<div class="skeleton" style="display: none"></div>', '<section hidden><div><p class="skeleton"></p></div></section>', '<div style="display:none"><b><i aria-busy="true"></i></b></div>',
       '<script type="application/json">{"q":"วิธีสั่งซื้อ: โทรเข้าร้าน","r":"วิธีเพิ่มสินค้าลงในตะกร้า","s":"How to add to cart","t":"How to \\"Add to cart\\""}</script>', '<script type="text/x-template" class="product-skeleton"><b></b></script>', `<script>const guide = 'How to "Add to cart"';</script>`]) {
       expect([state(page(full + rest), "action"), state(page(full + rest), "contact")], rest).toEqual(["fail", "fail"]);
     }
@@ -355,6 +355,7 @@ describe("what real shops do", () => {
     for (const content of ["width=1280", "initial-scale=1.5", ""]) expect(state(page(`<script>w('<meta name="viewport" content="${content}">')</script>`), "mobile"), content).toBe("fail");
     expect(state(page(`<script>w('<meta name="description" content="Returns > 30 days"><meta name="viewport" content="width=device-width">')</script>`), "mobile")).toBe("na");
     for (const code of [`// w('<meta name="viewport" content="width=device-width">')`, `/* w('<meta name="viewport" content="width=device-width">') */`]) expect(state(page(`<script>\n${code}\n</script>`), "mobile"), code).toBe("fail");
+    expect(state(page(`<meta name="viewport" content="width=1280"><script>if (phone) m.outerHTML = '<meta name="viewport" content="width=device-width">'</script>`), "mobile")).toBe("na");
     for (const kind of ['type="application/json"', 'type="text/javascript-template"', 'src="/a.js"']) expect(state(page(`<script ${kind}>"<meta name='viewport' content='width=device-width'>"</script>`), "mobile"), kind).toBe("fail");
     for (const kind of ['type="text/javascript"', "type=module", 'type=""']) expect(state(page(`<script ${kind}>"<meta name='viewport' content='width=device-width'>"</script>`), "mobile"), kind).toBe("na");
     expect(state(page(`<script>w('<meta name = "viewport" content="width=375">'); w("<meta name=\\"viewport\\" content=\\"width=1280\\">")</script>`), "mobile")).toBe("na");
