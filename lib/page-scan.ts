@@ -38,7 +38,7 @@ const NO_STYLE = /^(base|basefont|bgsound|link|meta|param|source|track|col|colgr
 const APART = /^(caption|td|th|object|marquee|applet)$/;
 /** An end tag inside one of these does not reach out of it. */
 const EDGE = /^(table|caption|td|th|select|object|marquee|applet)$/;
-/** Tags of formulas (MathML). */
+/** Tags of formulas (MathML), not followed as open boxes either: they hold no fieldset, and a page tag such as <div> ends the formula. */
 const FORMULA = /^(math|mi|mn|mo|ms|mtext|mspace|mrow|mfrac|msqrt|mroot|mstyle|merror|mpadded|mphantom|menclose|msub|msup|msubsup|munder|mover|munderover|mmultiscripts|mprescripts|mtable|mtr|mtd|maction|none|semantics|annotation|annotation-xml)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
@@ -171,7 +171,7 @@ export function scanPage(html: string): PageScan {
       }
     }
     if (CLOSES_P.test(name) && lastPlace("p") > lastPlace("button")) closeBox("p"); // a paragraph holds no other box
-    if (NOT_BOX.test(name)) return NO_STYLE.test(name) || name === "hr" ? undefined : reopen();
+    if (NOT_BOX.test(name) || FORMULA.test(name)) return NO_STYLE.test(name) || name === "hr" ? undefined : reopen();
     if (name === "a" || name === "nobr") closeBox(name); // a link holds no other link
     if (/^opt(ion|group)$/.test(name) && boxes.at(-1)?.name === "option") endFrom(boxes.length - 1); // nor a choice another choice
     if (HEADINGS.includes(name) && HEADINGS.includes(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // nor a heading another heading
@@ -272,9 +272,8 @@ export function scanPage(html: string): PageScan {
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input") closeBox("select"); // nor a list of choices a field
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    const empty = FORMULA.test(name) && html[end - 1] === "/" && !/=\s*[^\s"'][^\s"']*$/.test(html.slice(Math.max(start, end - 200), end)); // only a formula's tag can end with "/>", unless "/" is the end of a bare value
     if (name === "svg") reopen();
-    else if ((!RAW.has(name) || name === "xmp") && !empty) openBox(name, "disabled" in attributes);
+    else if (!RAW.has(name) || name === "xmp") openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {

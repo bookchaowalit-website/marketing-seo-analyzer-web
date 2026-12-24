@@ -154,6 +154,8 @@ describe("checkStore", () => {
       `<fieldset disabled><div><b>สี</div><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><p><strong>สี<xmp>x</xmp><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><select><option>S<textarea></textarea></fieldset>${buy}`, // checked in Chromium 149: only an <input> ends the list
+      `<fieldset disabled><legend><dialog open></legend>${buy}</dialog></legend></fieldset>`, // checked in Chromium 149: neither <dialog> nor <search> holds back </legend>, as a <div> does
+      `<fieldset disabled><legend><search></legend>${buy}</search></legend></fieldset>`,
       `<div><fieldset disabled><select></div>${buy}`,
       `<math><mtext><fieldset disabled data-id=a/>${buy}</fieldset></mtext></math>`,
       `<fieldset disabled><form><p><abbr></form><legend>${buy}</legend></fieldset>`,
@@ -192,6 +194,7 @@ describe("checkStore", () => {
       `<fieldset disabled><math class="a=b"/><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><table><caption><b>สี</caption></table><legend>${buy}</legend></fieldset>`,
       `<table><caption><fieldset disabled><tr><td>${buy}</table>`,
+      `<fieldset disabled><math><div></div><legend>${buy}</legend></math></fieldset>`,
       `<fieldset disabled><math /><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math><mspace/></math><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><image src="badge.png"><legend>${buy}</legend></fieldset>`,
