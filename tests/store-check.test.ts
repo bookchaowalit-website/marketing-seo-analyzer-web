@@ -150,6 +150,10 @@ describe("checkStore", () => {
       `<fieldset disabled><p><legend>${buy}</legend></p></fieldset>`,
       `<fieldset disabled><div></div></section>${buy}</fieldset>`,
       `<form><fieldset disabled></form>${buy}`,
+      `<fieldset disabled><a><b>SKU</a><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><b>สี</div><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><p><strong>สี<xmp>x</xmp><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><select><option>S<textarea></textarea></fieldset>${buy}`, // checked in Chromium 149: only an <input> ends the list
       `<div><fieldset disabled><select></div>${buy}`,
       `<math><mtext><fieldset disabled data-id=a/>${buy}</fieldset></mtext></math>`,
       `<fieldset disabled><form><p><abbr></form><legend>${buy}</legend></fieldset>`,
@@ -177,6 +181,11 @@ describe("checkStore", () => {
       `<div><table><tr></div><td><fieldset disabled></tr>${buy}`,
       `<fieldset disabled><select><option>S<option>M</select><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><form><rt></form><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><b></div><b></b></b><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><b>สี</div></b><legend>${buy}</legend></fieldset>`,
+      `<table><tr><td><b><td><fieldset disabled><legend>${buy}</legend></table>`,
+      `<fieldset disabled><li><li>x</li><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><a><abbr>SKU</a><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><select><option>S<input><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><select><option>S<select><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math /><legend>${buy}</legend></fieldset>`,
@@ -216,6 +225,7 @@ describe("checkStore", () => {
   it("reads a page of unclosed boxes and stray end tags in one pass", () => {
     const started = performance.now();
     expect(state(page("<div></ul><fieldset disabled><span></section>".repeat(40_000)), "action")).toBe("fail");
+    page("<b>".repeat(200_000) + "<div></b>".repeat(100_000));
     expect(performance.now() - started).toBeLessThan(3000);
   });
   it("still reads the button and price at the end of a very long page", () => {
