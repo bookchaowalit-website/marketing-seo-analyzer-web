@@ -150,6 +150,9 @@ describe("checkStore", () => {
       `<fieldset disabled><p><legend>${buy}</legend></p></fieldset>`,
       `<fieldset disabled><div></div></section>${buy}</fieldset>`,
       `<form><fieldset disabled></form>${buy}`,
+      `<fieldset disabled><form><p><strong></form><legend>${buy}</legend></fieldset>`,
+      `<xmp>${buy}</xmp>`,
+      `<noembed>${buy}</noembed><noframes>${buy}</noframes>`,
       `<fieldset disabled><form><li><strong></form><legend>${buy}</legend></fieldset>`,
       `<legend><fieldset disabled></legend>${buy}`,
       `<li><ul><fieldset disabled></li>${buy}`,
@@ -167,6 +170,11 @@ describe("checkStore", () => {
       `<fieldset disabled><form><fieldset></form></fieldset><legend>${buy}</legend></fieldset>`,
       `<div><td><fieldset disabled></div>${buy}`,
       `<div><table><tr></div><td><fieldset disabled></tr>${buy}`,
+      `<fieldset disabled><form><p>สี</form><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><form><li><p>สี</form><legend>${buy}</legend></fieldset>`,
+      `<xmp><fieldset disabled></xmp>${buy}`,
+      `<noembed><fieldset disabled></noembed><noframes><fieldset disabled></noframes>${buy}`,
+      `<fieldset disabled><p>สี<xmp></p></xmp><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><form><li></form><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><b><i></b></i><legend>${buy}</legend></fieldset>`,
       `<form><fieldset disabled><form><legend>${buy}</legend></form></fieldset></form>`,
@@ -187,6 +195,10 @@ describe("checkStore", () => {
       '<fieldset disabled><a href="/buy">ซื้อเลย</a></fieldset>',
       `<template><fieldset disabled></template>${buy}`,
     ]) expect(action(html), html).toBe("pass");
+  });
+  it("reads the example code of an <xmp> as text on the page", () => {
+    expect(state(page("<xmp><b>390 บาท</b></xmp>"), "price")).toBe("pass");
+    expect(state(page("<noframes>390 บาท</noframes>"), "price")).not.toBe("pass");
   });
   it("reads a page of unclosed boxes and stray end tags in one pass", () => {
     const started = performance.now();

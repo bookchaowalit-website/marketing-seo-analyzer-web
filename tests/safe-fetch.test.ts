@@ -87,7 +87,7 @@ describe("safeFetch", () => {
     }
     expect(decodeBody(Buffer.from('<meta name="description" content="Use > and charset=windows-874"><meta charset="utf-8">ก'), "text/html")).toContain("ก");
     for (const type of ["text/html", "text/html; charset=tis-620"]) expect(decodeBody(Buffer.from('\ufeff<meta charset="typo"><meta charset="tis-620">กา'), type), type).toContain("กา");
-    expect(decodeBody(Buffer.from('<meta charset="utf-16">กา'), "text/html")).toContain("กา");
+    for (const name of ["utf-16", "ucs-2", "unicode", "iso-10646-ucs-2", "unicodefffe"]) expect(decodeBody(Buffer.from(`<meta charset="typo"><meta charset="${name}">กา`), "text/html"), name).toContain("กา");
     expect(decodeBody(Buffer.from("\ufeffกา", "utf16le"), "text/html")).toBe("กา");
     expect(decodeBody(Buffer.from("\ufeffกา", "utf16le").swap16(), "text/html")).toBe("กา");
     expect(decodeBody(Buffer.from("ok"), "text/html; charset=nope")).toBe("ok");

@@ -19,14 +19,15 @@ export type PageScan = {
   text: string;
 };
 
-const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe"]);
-const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
+/** What is inside is not read as tags; the text of an <xmp> (an old way to show code) is on the page, the others' is not. */
+const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe", "xmp", "noembed", "noframes"]);
+const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a|xmp)$/;
 /** Elements that can hold a fieldset or come between it and its legend, and that have an end tag; also a site's own elements, such as <shop-options>. */
-const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|button|p|h[1-6]|[a-z]+-.*)$/;
+const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|xmp|center|button|p|h[1-6]|[a-z]+-.*)$/;
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
 const TABLE_PART = /^(thead|tbody|tfoot|tr|td|th)$/;
 /** Their start tags end an open paragraph. */
-const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|p|h[1-6])$/;
+const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|xmp|center|p|h[1-6])$/;
 /** Their end tags do nothing while a box of another kind is open inside them. */
 const WEAK = /^(span|label|legend|[a-z]+-.*)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
@@ -128,7 +129,7 @@ export function scanPage(html: string): PageScan {
     const held = WEAK.test(name) ? strong.at(-1) ?? -1 : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < held || place < list) return;
-    if (name === "form") while (/^(li|dd|dt)$/.test(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // these need no end tag
+    if (name === "form") while (/^(li|dd|dt|p)$/.test(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // these need no end tag
     if (name === "form" || STYLING.test(name)) {
       boxes[place].name = "";
       if (name === "form") strong.splice(strong.lastIndexOf(place), 1);
@@ -222,6 +223,7 @@ export function scanPage(html: string): PageScan {
     if (!RAW.has(name) || html[end - 1] === "/") continue;
     const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
+    if (name === "xmp") addText(content);
     if (name === "title" && !scan.title) scan.title = tidy(content);
     if (name === "script") {
       if ((attributes.type ?? "").toLowerCase().includes("ld+json")) {
