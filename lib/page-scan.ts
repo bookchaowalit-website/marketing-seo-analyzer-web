@@ -40,6 +40,10 @@ const APART = /^(caption|td|th|object|marquee|applet)$/;
 const EDGE = /^(table|caption|td|th|select|object|marquee|applet)$/;
 /** Tags of formulas (MathML) and pictures (SVG), not followed as open boxes either: they hold no fieldset, and a page tag such as <div> ends them. */
 const DRAWN = /^(math|mi|mn|mo|ms|mtext|mspace|mrow|mfrac|msqrt|mroot|mstyle|merror|mpadded|mphantom|menclose|msub|msup|msubsup|munder|mover|munderover|mmultiscripts|mprescripts|mtable|mtr|mtd|maction|none|semantics|annotation|annotation-xml|g|defs|use|symbol|path|rect|circle|ellipse|line|polyline|polygon|text|tspan|textpath|clippath|mask|pattern|marker|lineargradient|radialgradient|stop|filter|fe(?!ncedframe)[a-z]+|animate|animatetransform|animatemotion|mpath|set|view|foreignobject|desc|metadata)$/;
+/** Page tags that end a formula they are found in; any other tag there is part of the formula. */
+const LEAVES_MATH = /^(b|big|blockquote|body|br|center|code|dd|div|dl|dt|em|embed|h[1-6]|head|hr|i|img|li|listing|menu|meta|nobr|ol|p|pre|ruby|s|small|span|strong|strike|sub|sup|table|tt|u|ul|var)$/;
+/** Parts of a formula that hold page tags again. */
+const MATH_TEXT = /^(mi|mn|mo|ms|mtext|annotation-xml)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
 const MAX_LABEL = 2000;
@@ -230,6 +234,7 @@ export function scanPage(html: string): PageScan {
     }
   };
 
+  let formula = false; // inside a <math>
   let at = 0;
   while (at < html.length) {
     const start = html.indexOf("<", at);
@@ -257,24 +262,27 @@ export function scanPage(html: string): PageScan {
     if (name === "template") templates = Math.max(0, templates + (closing ? -1 : 1));
     if (closing) {
       if (templates > 0) continue;
+      if (name === "math" || name === "p" || name === "br" || lastPlace(name) >= 0) formula = false; // so does the end of a box around it
       close(name);
       closeBox(name);
       continue;
     }
-    const empty = html[end - 1] === "/" && name !== "xmp"; // HTML ends only an <svg/> there, but XHTML pages end any tag, and reading on loses less than stopping
     if (templates > 0) {
-      if (!RAW.has(name) || empty) continue;
+      if (!RAW.has(name)) continue;
       const stop = rawEnd(lower, name, at); // a script's text may look like tags
       if (stop < 0) break;
       at = stop;
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
+    const selfClosed = html[end - 1] === "/";
+    if (name === "math") formula = !selfClosed;
+    else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "svg") reopen();
-    else if (!RAW.has(name) || name === "xmp") openBox(name, "disabled" in attributes);
+    else if (!formula && (!RAW.has(name) || name === "xmp")) openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -291,7 +299,7 @@ export function scanPage(html: string): PageScan {
       const href = disabled ? "" : decodeEntities(attributes.href ?? "").trim();
       open[name] = { parts: attributes["aria-label"] ? [`${decodeEntities(attributes["aria-label"])} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
-    if (!RAW.has(name) || empty) continue;
+    if (!RAW.has(name) || (selfClosed && name !== "xmp") || (formula && /^(xmp|noembed|noframes)$/.test(name))) continue; // HTML ends only an <svg/> there, but XHTML pages end any tag, and reading on loses less than stopping
     const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
     if (name === "xmp") addText(content, true);
