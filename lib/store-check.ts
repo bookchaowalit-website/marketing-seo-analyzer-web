@@ -158,7 +158,7 @@ export function checkStore(page: PageInput): StoreReport {
     "คำตอบสั้นและตรงคำถาม ทั้งคนและ AI หยิบไปใช้ได้ง่าย", "เพิ่มคำถามจริงจากแชท 3–5 ข้อ เช่น ส่งกี่วัน เปลี่ยนไซซ์ได้ไหม พร้อมคำตอบสั้น ๆ");
 
   const links = scan.anchors.filter((anchor) => anchor.href !== ""); // without an address there is nothing to press
-  const scripts = withoutComments(scan.scripts).replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
+  const scripts = `${withoutComments(scan.code)}\n${scan.data}`.replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
   const drawnLater = scan.loading; // what is missing from the HTML may still be on the screen
   const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
   const chat = links.some((link) => opensChat(link.href, url));
@@ -168,7 +168,8 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(PRICE.test(text) ? text : text.replace(JOIN, "")) && !GUIDE.test(text));
+  const sellsMembership = /(?:บาท|฿)[^\d]{0,12}(?:\/|ต่อ|ราย)\s*(?:เดือน|ปี)|\d\s*(?:\/|ต่อ)\s*(?:เดือน|ปี)/.test(scan.text); // "199 บาทต่อเดือน"
+  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(sellsMembership || PRICE.test(text) ? text : text.replace(JOIN, "")) && !GUIDE.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
     return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button

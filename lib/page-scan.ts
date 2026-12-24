@@ -18,6 +18,8 @@ export type PageScan = {
   scripts: string;
   /** The scripts the browser runs, without the data and templates kept in script tags. */
   code: string;
+  /** JSON kept in script tags, which scripts often draw the page from. */
+  data: string;
   /** Grey boxes that hold the place of something still to load, or the empty box that Next.js or Nuxt draws the page in. */
   loading: boolean;
   /** Some text says "review", other than a label such as "Review cart", which is a step of paying. */
@@ -102,15 +104,16 @@ function hasPrice(node: unknown, depth = 0): boolean {
 /** `xhtml`: the page was sent as XHTML, where "/>" ends any tag. */
 export function scanPage(html: string, xhtml = false): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", loading: false, saysReview: false, text: "" };
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", data: "", loading: false, saysReview: false, text: "" };
   const types = new Set<string>();
   const scripts: string[] = [];
   const code: string[] = [];
+  const data: string[] = [];
   const text: string[] = [];
   let templates = 0; // open <template>s: what is inside is not on the page
   // Open boxes, outermost first. A disabled <fieldset> switches off the buttons inside it, except those in its first
   // <legend> child; each box remembers what it added to `blocking`, to take it back when it or a box around it ends.
-  const boxes: { name: string; adds: number; hides: number; hasLegend: boolean; ended?: string[] }[] = [];
+  const boxes: { name: string; adds: number; hides: number; folds?: boolean; hasLegend: boolean; ended?: string[] }[] = [];
   let ended: string[] = []; // styling to open again; what waited outside a cell is kept with the cell
   const places = new Map<string, number[]>(); // where in `boxes` each name was opened, so no end tag searches the list
   const lastPlace = (name: string) => {
@@ -279,7 +282,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     at = end + 1;
     if (!name) continue;
     if (BLOCK.test(name)) {
-      endLine();
+      if (templates === 0) endLine();
       addText(" ");
     }
     const selfClosed = html[end - 1] === "/";
@@ -315,10 +318,11 @@ export function scanPage(html: string, xhtml = false): PageScan {
     const box = boxes.at(-1);
     if (hidden && !empty && box?.name === name && box.hides === 0) {
       box.hides = 1;
+      box.folds = name === "details" && display !== "none" && !("hidden" in attributes);
       hiding += 1;
-    } else if (name === "summary" && box?.name === name && boxes.at(-2)?.name === "details" && !("hidden" in attributes)) {
-      box.hides = -(boxes.at(-2)?.hides ?? 0); // the one part of a closed <details> on the screen
-      hiding += box.hides;
+    } else if (name === "summary" && !hidden && box?.name === name && boxes.at(-2)?.folds) {
+      box.hides = -1; // the one part of a closed <details> on the screen
+      hiding -= 1;
     }
     // A hidden <body> does not count as hidden: a script that has not run yet will show it, or nobody could use the page.
     if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
@@ -356,6 +360,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
       } else {
         scripts.push(attributes.src ?? content); // what stands inside a script with an address does not run
         if (!("src" in attributes) && /^\s*(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script)?\s*$/i.test(attributes.type ?? "")) code.push(content);
+        else if (/json\s*$/i.test(attributes.type ?? "")) data.push(content);
       }
     }
     if (stop < 0) break;
@@ -366,6 +371,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
   scan.schemaTypes = [...types];
   scan.scripts = scripts.join("\n");
   scan.code = code.join("\n");
+  scan.data = data.join("\n");
   scan.text = oneLine(text.join(""));
   return scan;
 }
