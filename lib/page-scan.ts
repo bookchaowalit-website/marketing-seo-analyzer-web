@@ -386,7 +386,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
   endLine();
   scan.schemaTypes = [...types];
   scan.scripts = scripts.join("\n");
-  scan.code = code.join("\n");
+  scan.code = code.join("\n\f\n"); // a page break tells one script from the next
   scan.data = data.join("\n");
   scan.text = oneLine(text.join(""));
   return scan;

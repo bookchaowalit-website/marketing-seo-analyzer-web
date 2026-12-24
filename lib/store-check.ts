@@ -193,7 +193,7 @@ export function checkStore(page: PageInput): StoreReport {
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
   const labels = [...scan.buttons, ...links.map((link) => link.text)].filter((text) => text.length <= 60 && !GUIDE.test(text)).map((text) => text.replace(JOIN_FREE, ""));
-  const action = labels.find((text) => BUY.test(PRICE.test(text.split(GIFT)[0]) ? text : text.replace(JOIN_CLUB, "")));
+  const action = labels.find((text) => BUY.test(PRICE.test(text.split(GIFT)[0]) || PRICE.test(text.split("เหลือ").slice(1).join(" ")) ? text : text.replace(JOIN_CLUB, "")));
   const club = labels.find((text) => text.search(JOIN_CLUB) >= 0 && !/ฟรี|\bfree\b/i.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 120), index).replace(/<\/?(?:strong|b|em|i|u|span|mark|small)\b[^<>]*>/gi, "").replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
@@ -217,11 +217,11 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = fitsPhone(viewport) ? [] : (withoutHtmlComments(withoutComments(scan.code).replaceAll("\\", "")).match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}>/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const tags = fitsPhone(viewport) ? [] : (withoutComments(scan.code).replaceAll("\\", "").split("\f").map(withoutHtmlComments).join("\n").match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}>/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
   const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
-    return fitsPhone(content) || /[$+(){}?'"`]/.test(content) || /(?:^|[\s,;])width\s*=\s*0*(?:[1-9]\d?|[1-4]\d\d|500)(?![\d.])/i.test(content);
+    return fitsPhone(content) || /\$\{|["'`]\s*\+|\+\s*["'`]/.test(content) || /(?:^|[\s,;])width\s*=\s*0*(?:[1-9]\d?|[1-4]\d\d|500)(?![\d.])/i.test(content);
   });
   add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", fitsPhone(viewport) ? ["pass", "ตั้งค่าแล้ว"] : maybePhone ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
