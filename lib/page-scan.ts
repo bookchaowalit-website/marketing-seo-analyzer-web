@@ -77,6 +77,7 @@ export function scanPage(html: string): PageScan {
   const lastPlace = (name: string) => places.get(name)?.at(-1) ?? -1;
   let blocking = 0;
   const openBox = (name: string, disabled: boolean) => {
+    if (/^t/.test(name) && name !== "table" && lastPlace("table") < 0) return; // a cell outside a table is ignored
     const parent = boxes.at(-1);
     let adds = name === "fieldset" && disabled ? 1 : 0;
     if (name === "legend" && parent?.name === "fieldset" && !parent.hasLegend) {
@@ -90,14 +91,21 @@ export function scanPage(html: string): PageScan {
   };
   const closeBox = (name: string) => {
     const place = lastPlace(name);
-    // As in a browser, an end tag does not reach out of a table cell, and these three do not end a fieldset.
+    // As in a browser, an end tag does not reach out of a table cell, </li> not out of an inner list, and the others here do not end a fieldset.
     const cell = /^t/.test(name) ? -1 : Math.max(lastPlace("td"), lastPlace("th"));
-    const fieldset = /^(form|span|label)$/.test(name) ? lastPlace("fieldset") : -1;
-    if (place < 0 || place < cell || place < fieldset) return;
-    for (const box of boxes.splice(place)) {
-      blocking -= box.adds;
-      places.get(box.name)?.pop();
+    const fieldset = /^(span|label|legend)$/.test(name) ? lastPlace("fieldset") : -1;
+    const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
+    if (place < 0 || place < cell || place < fieldset || place < list) return;
+    if (name === "form") {
+      boxes[place].name = ""; // </form> ends the form alone; what was opened inside it stays open
+      places.get(name)?.pop();
+    } else {
+      for (const box of boxes.splice(place)) {
+        blocking -= box.adds;
+        places.get(box.name)?.pop();
+      }
     }
+    while (boxes.at(-1)?.name === "") boxes.pop();
   };
   // Text of the open heading, link or button; one of each can be open at a time.
   const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};

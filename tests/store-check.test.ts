@@ -146,6 +146,8 @@ describe("checkStore", () => {
       `<fieldset disabled><div><legend>${buy}</legend></div></fieldset>`,
       `<fieldset disabled><div></div></section>${buy}</fieldset>`,
       `<form><fieldset disabled></form>${buy}`,
+      `<legend><fieldset disabled></legend>${buy}`,
+      `<li><ul><fieldset disabled></li>${buy}`,
       `<div><table><tr><td><fieldset disabled></div>${buy}`,
     ]) expect(action(html), html).toBe("fail");
     for (const html of [
@@ -157,6 +159,8 @@ describe("checkStore", () => {
       `<fieldset disabled><div><legend>สี</legend></div><legend>${buy}</legend></fieldset>`,
       `<div><fieldset disabled></div>${buy}`,
       `<div><fieldset disabled><legend></div>${buy}`,
+      `<fieldset disabled><form><fieldset></form></fieldset><legend>${buy}</legend></fieldset>`,
+      `<div><td><fieldset disabled></div>${buy}`,
       `<table><tr><td><fieldset disabled></td><td>${buy}</td></tr></table>`,
       `<table><tr><td><div><fieldset disabled></div>${buy}</td></tr></table>`,
       '<fieldset disabled><a href="/buy">ซื้อเลย</a></fieldset>',
