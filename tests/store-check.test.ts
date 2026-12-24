@@ -188,6 +188,8 @@ describe("checkStore", () => {
       `<fieldset disabled><a><abbr>SKU</a><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><select><option>S<input><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><select><option>S<select><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><math data-icon/><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><math class="a=b"/><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math /><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math><mspace/></math><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><image src="badge.png"><legend>${buy}</legend></fieldset>`,
@@ -226,6 +228,7 @@ describe("checkStore", () => {
     const started = performance.now();
     expect(state(page("<div></ul><fieldset disabled><span></section>".repeat(40_000)), "action")).toBe("fail");
     page("<b>".repeat(200_000) + "<div></b>".repeat(100_000));
+    page(`<div>${"<b>".repeat(400_000)}</div>`);
     expect(performance.now() - started).toBeLessThan(3000);
   });
   it("still reads the button and price at the end of a very long page", () => {

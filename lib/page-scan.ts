@@ -111,8 +111,15 @@ export function scanPage(html: string): PageScan {
       if (!cell && STYLING.test(box.name) && place + index !== forGood) styles.push(box.name);
       cell ??= box.ended;
     }
-    ended = cell ? [...cell, ...styles] : [...styles, ...ended];
-    if (ended.length > 3) ended = ended.filter((name, index) => ended.slice(index).filter((other) => other === name).length <= 3); // a browser opens at most three alike
+    const all = cell ? cell.concat(styles) : styles.concat(ended);
+    const alike = new Map<string, number>();
+    ended = [];
+    for (const name of all.reverse()) {
+      const count = (alike.get(name) ?? 0) + 1;
+      alike.set(name, count);
+      if (count <= 3) ended.push(name); // a browser opens only the last three alike
+    }
+    ended.reverse();
     while ((strong.at(-1) ?? -1) >= place) strong.pop();
   };
   const push = (name: string, adds = 0) => {
@@ -260,7 +267,7 @@ export function scanPage(html: string): PageScan {
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input") closeBox("select"); // nor a list of choices a field
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    const empty = FORMULA.test(name) && html[end - 1] === "/" && (/[\s"']/.test(html[end - 2]) || end - 2 === start + name.length); // only a formula's tag can end with "/>"
+    const empty = FORMULA.test(name) && html[end - 1] === "/" && !/=\s*[^\s"'][^\s"']*$/.test(html.slice(Math.max(start, end - 200), end)); // only a formula's tag can end with "/>", unless "/" is the end of a bare value
     if (name === "svg") reopen();
     else if ((!RAW.has(name) || name === "xmp") && !empty) openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
