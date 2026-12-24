@@ -319,7 +319,7 @@ describe("what real shops do", () => {
     for (const text of ["สมัครสมาชิก", "สมัครใหม่", "เข้าสู่ระบบ / สมัครสมาชิก", "สมัครสมาชิกแพ็กเกจพรีเมียม", "สมัครสมาชิก รับส่วนลด 100 บาท"]) expect(state(page(`<p>ชำระครั้งเดียว 499 บาท</p><a href="/x">${text}</a>`), "action"), text).toBe("warn");
     for (const text of ["สมัครงาน", "สมัครงานกับเรา", "สมัครรับข่าวสาร", "สมัครสมาชิกฟรี", "สมัครสมาชิกฟรี รับคูปอง 100 บาท"]) expect(state(page(`<a href="/x">${text}</a>`), "action"), text).toBe("fail");
     for (const text of ["สมัครเรียน", "ช้อปเลย", "ช็อปเลย", "สมัครสมาชิกและสั่งซื้อ", "สมัครสมาชิก ฿199/เดือน", "สมัครงานสัมมนา 500 บาท", "สมัครงานแสดงสินค้า ฿500"]) expect(state(page(`<a href="/x"> ${text} </a>`), "action"), text).toBe("pass");
-    for (const label of ["สมัครสมาชิก $19", "สมัครสมาชิก $19/เดือน", "สมัครสมาชิก 199 บาท ส่งฟรี", "สมัครสมาชิกสำหรับนักเรียน 199 บาท", "สมัครสมาชิกด้วยบัตรเครดิต 199 บาท", "สมัครสมาชิก 199 บาท รับคูปอง 100 บาท"]) expect(state(page(`<button>${label}</button>`), "action"), label).toBe("pass");
+    for (const label of ["สมัครสมาชิก $19", "สมัครสมาชิก $19/เดือน", "สมัครสมาชิก 199 บาท ส่งฟรี", "สมัครสมาชิกสำหรับนักเรียน 199 บาท", "สมัครสมาชิกด้วยบัตรเครดิต 199 บาท", "สมัครสมาชิกรายปี ลดเหลือ 999 บาท", "สมัครสมาชิก 199 บาท รับคูปอง 100 บาท"]) expect(state(page(`<button>${label}</button>`), "action"), label).toBe("pass");
     for (const html of ['<a href="/x">Shopping bag</a>', '<a href="/x">Shop</a>']) expect(state(page(html), "action"), html).toBe("fail"); // a menu entry, not an invitation
   });
   it("does not take a cart to look over for customer reviews", () => {
@@ -328,7 +328,7 @@ describe("what real shops do", () => {
   });
   it("says a chat address in a script may have a button, but not a share, login or policy address", () => {
     const script = (url: string) => page(`<script>var c={"value":${JSON.stringify(url).replaceAll("/", "\\/")}}</script>`);
-    for (const url of ["https://m.me/shop", "https://line.me/R/ti/p/@shop", "https://page.line.me/shop", "https://lin.ee/abc", "https://wa.me/6681", "https://api.whatsapp.com/send?phone=6681"]) expect(state(script(url), "contact"), url).toBe("warn");
+    for (const url of ["https://m.me/shop", "https://www.messenger.com/t/shop", "https://line.me/R/ti/p/@shop", "https://page.line.me/shop", "https://lin.ee/abc", "https://wa.me/6681", "https://api.whatsapp.com/send?phone=6681"]) expect(state(script(url), "contact"), url).toBe("warn");
     for (const url of ["https://m.me/", "https://line.me/en/terms/policy/", "https://line.me/R/msg/text/?a", "/share?text=contact:https://lin.ee/abc", "/share?url=https://line.me/R/ti/p/@shop", "https://social-plugins.line.me/lineit/share?url=https://line.me/R/ti/p/@shop", "https://access.line.me/oauth2/v2.1/authorize"]) expect(state(script(url), "contact"), url).toBe("fail");
     expect(state(page('<a href="https://access.line.me/oauth2/v2.1/authorize">LINE</a>'), "contact")).toBe("fail");
   });
@@ -372,6 +372,9 @@ describe("what real shops do", () => {
     expect(state(page('<meta name="viewport" content="width=1280"><script>x="<meta name=\'viewport\'"</script>'), "mobile")).toBe("fail");
   });
   it("names structured data that is broken next to some that works", () => {
+    const half = '<script type="application/ld+json">{"@type":"Organization"}</script><script type="application/ld+json">{"@type":"Product",}</script>';
+    expect(state(page(half), "schema")).toBe("warn");
+    expect(detail(half, "schema")).toMatch(/พบ Organization.*1 ชุดเขียนผิดรูปแบบ/);
     expect(detail('<script type="application/ld+json">{"@type":"Organization",}</script><script type="application/ld+json">{"@type":"VideoObject"}</script>', "schema")).toContain("1 ชุดเขียนผิดรูปแบบ");
   });
 });

@@ -22,7 +22,7 @@ export const GROUPS: { id: Group; name: string; about: string }[] = [
 const AI_CRAWLERS = [["OAI-SearchBot", "ChatGPT"], ["PerplexityBot", "Perplexity"], ["Claude-SearchBot", "Claude"]] as const;
 const SHOP_TYPES = /^(Product|ProductGroup|Offer|AggregateOffer|Organization|OnlineStore|OnlineBusiness|Store|LocalBusiness|Restaurant|.*Store)$/;
 /** The same chats written inside a script, for shops whose chat button is added by a widget. */
-const CHAT_IN_SCRIPT = /^https?:\/\/(?:line\.me\/(?:R\/)?(?:ti\/p\/)[@~%\w]|page\.line\.me\/[@\w]|lin\.ee\/\w|m\.me\/\w|wa\.me\/\d|api\.whatsapp\.com\/send\/?\?(?:[^#]*&)?phone=\d)/i;
+const CHAT_IN_SCRIPT = /^https?:\/\/(?:line\.me\/(?:R\/)?(?:ti\/p\/)[@~%\w]|page\.line\.me\/[@\w]|lin\.ee\/\w|m\.me\/\w|(?:www\.)?messenger\.com\/t\/\w|wa\.me\/\d|api\.whatsapp\.com\/send\/?\?(?:[^#]*&)?phone=\d)/i;
 const CHAT_HOST = /(?:^|\.)(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)$/;
 const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
@@ -31,7 +31,7 @@ const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
 const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free))/gi;
 // What stands after these words is a gift, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
-const GIFT = /(?<!สำห)รับ|ลด(?!น้ำหนัก)|คูปอง|โบนัส|(?<!บัตร)เครดิต|แต้ม/;
+const GIFT = /(?<!สำห)รับ|ลด(?!น้ำหนัก|เหลือ|ราคาเหลือ)|คูปอง|โบนัส|(?<!บัตร)เครดิต|แต้ม/;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
@@ -169,8 +169,9 @@ export function checkStore(page: PageInput): StoreReport {
     "บอตหลายตัวไม่เปิดสคริปต์ จึงเห็นเฉพาะข้อความที่ส่งมากับหน้าแรก", "ใส่ชื่อสินค้า ราคา และคำอธิบายเป็นตัวหนังสือในหน้า หรือให้ผู้ทำเว็บส่งเนื้อหามาจากเซิร์ฟเวอร์");
 
   const shopTypes = scan.schemaTypes.filter((type) => SHOP_TYPES.test(type));
+  const broken = scan.brokenSchema ? ` และอีก ${scan.brokenSchema} ชุดเขียนผิดรูปแบบ จึงอ่านไม่ได้` : "";
   add("ai", "schema", 5, "ป้ายข้อมูลร้านและสินค้า",
-    shopTypes.length ? ["pass", `พบ ${shopTypes.slice(0, 4).join(", ")}`] : scan.schemaTypes.length ? ["warn", `มีแต่ ${clip(scan.schemaTypes.slice(0, 4).join(", "))} ยังไม่มีข้อมูลร้านหรือสินค้า${scan.brokenSchema ? ` และอีก ${scan.brokenSchema} ชุดเขียนผิดรูปแบบ จึงอ่านไม่ได้` : ""}`] : ["fail", scan.brokenSchema ? "มีแต่เขียนผิดรูปแบบ จึงอ่านไม่ได้" : "ไม่พบ"],
+    shopTypes.length ? [broken ? "warn" : "pass", `พบ ${shopTypes.slice(0, 4).join(", ")}${broken}`] : scan.schemaTypes.length ? ["warn", `มีแต่ ${clip(scan.schemaTypes.slice(0, 4).join(", "))} ยังไม่มีข้อมูลร้านหรือสินค้า${broken}`] : ["fail", scan.brokenSchema ? "มีแต่เขียนผิดรูปแบบ จึงอ่านไม่ได้" : "ไม่พบ"],
     "บอกเครื่องตรง ๆ ว่าอะไรคือราคา สต็อก และชื่อร้าน ทำให้ Google แสดงราคาในผลค้นหาได้", "เพิ่ม structured data แบบ Product ในหน้าสินค้า และ Organization หรือ LocalBusiness ในหน้าแรก");
 
   const questions = scan.h2.filter((heading) => /[?？]|ไหม|อย่างไร|ยังไง|เท่าไ|คำถามที่พบบ่อย|\bfaq\b/i.test(heading)).length;
