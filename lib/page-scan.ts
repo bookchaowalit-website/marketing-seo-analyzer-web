@@ -223,7 +223,7 @@ export function scanPage(html: string): PageScan {
     if (!RAW.has(name) || html[end - 1] === "/") continue;
     const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
-    if (name === "xmp") addText(content);
+    if (name === "xmp") addText(content.replaceAll("&", "&amp;")); // shown as written: "&lt;" stays "&lt;"
     if (name === "title" && !scan.title) scan.title = tidy(content);
     if (name === "script") {
       if ((attributes.type ?? "").toLowerCase().includes("ld+json")) {

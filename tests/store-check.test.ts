@@ -198,6 +198,7 @@ describe("checkStore", () => {
   });
   it("reads the example code of an <xmp> as text on the page", () => {
     expect(state(page("<xmp><b>390 บาท</b></xmp>"), "price")).toBe("pass");
+    expect(state(page('<xmp><b title="&#3647;390"></b></xmp>'), "price")).not.toBe("pass"); // shown as written, not as ฿390
     expect(state(page("<noframes>390 บาท</noframes>"), "price")).not.toBe("pass");
   });
   it("reads a page of unclosed boxes and stray end tags in one pass", () => {
