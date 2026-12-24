@@ -1,6 +1,7 @@
 // Fetches one public web page that a stranger named. The visitor picks the URL, so every hop is checked: only http(s)
 // on the default port, no credentials, and only public addresses. The check runs inside the socket's own DNS lookup,
 // so the address that was checked is the address that is connected to (no DNS rebinding gap).
+import { scanPage } from "@/lib/page-scan";
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -126,12 +127,18 @@ async function readCapped(response: IncomingMessage, maxBytes: number): Promise<
 
 const CHARSET = /charset\s{0,20}=\s{0,20}["']?\s{0,20}([\w-]+)/i;
 
+/** The page's own declaration, read by the page scanner so that scripts, comments and quoted text cannot pass for one. */
+function metaCharset(start: string): string | undefined {
+  for (const meta of scanPage(start).metas) {
+    if (meta.charset) return meta.charset.trim();
+    const named = /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
+    if (named) return named;
+  }
+}
+
 /** Decodes with the charset of the header or the page's own meta tag (older Thai shops still send TIS-620). */
 export function decodeBody(data: Buffer, contentType: string): string {
-  // Comments and whole tags in order, so a ">" or "<!--" inside a quoted value ends nothing.
-  const tags = data.subarray(0, 2048).toString("latin1").match(/<!--[\s\S]*?(?:-->|$)|<[a-z/](?:"[^"]*"|'[^']*'|[^>"'])*/gi) ?? [];
-  const metas = tags.filter((tag) => /^<meta\b/i.test(tag));
-  const named = [contentType, ...metas].map((text) => CHARSET.exec(text)?.[1]).find(Boolean);
+  const named = CHARSET.exec(contentType)?.[1] ?? metaCharset(data.subarray(0, 2048).toString("latin1"));
   try {
     return new TextDecoder(named ?? "utf-8").decode(data);
   } catch {
