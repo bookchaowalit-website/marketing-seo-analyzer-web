@@ -67,12 +67,12 @@ export function decodeEntities(text: string): string {
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const tidy = (text: string) => oneLine(decodeEntities(text));
 
-const DISPLAY = /(?:^|;)\s*display\s*:\s*(none|contents|inherit|initial|revert(?:-layer)?|unset|list-item|inline|(?:inline-)?(?:block|flex|grid|table)|table-[a-z-]+|flow-root|ruby)\s*(!\s*important)?\s*(?=;|$)/gi;
+const DISPLAY = /(?:^|;)\s*display\s*:\s*(none|contents|inherit|initial|revert(?:-layer)?|unset|list-item|inline|(?:inline-)?(?:block|flex|grid|table)|table-[a-z-]+|flow-root|ruby|(?:block|inline)\s+(?:flow|flow-root|flex|grid|table))\s*(!\s*important)?\s*(?=;|$)/gi;
 const VISIBILITY = /(?:^|;)\s*visibility\s*:\s*(visible|hidden|collapse|inherit|initial|unset)\s*(!\s*important)?\s*(?=;|$)/gi;
 
 /** What a style attribute sets: the last valid value, or the last one marked important. Text inside quotes and brackets sets nothing. */
 function styleValue(style: string | undefined, rule: RegExp): string | undefined {
-  const found = [...(style ?? "").replace(/\/\*[\s\S]*?(?:\*\/|$)/g, " ").replace(/"[^"]*"|'[^']*'/g, "x").replace(/\([^()]*\)/g, "x").matchAll(rule)];
+  const found = [...(style ?? "").replace(/\/\*[\s\S]*?(?:\*\/|$)|"[^"]*"|'[^']*'/g, (part) => (part.startsWith("/") ? " " : "x")).replace(/\([^()]*\)/g, "x").matchAll(rule)];
   return (found.findLast((match) => match[2]) ?? found.at(-1))?.[1].toLowerCase();
 }
 

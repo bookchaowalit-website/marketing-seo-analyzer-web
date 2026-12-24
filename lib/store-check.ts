@@ -29,7 +29,7 @@ const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
-const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free))/gi;
+const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free))/gi;
 // What stands after these words is a gift, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
 const GIFT = /(?<!สำห)รับ|ลด(?!น้ำหนัก|เหลือ|ราคาเหลือ)|คูปอง|โบนัส|(?<!บัตร)เครดิต|แต้ม/;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
@@ -71,6 +71,9 @@ function opensChat(href: string, base: URL): boolean {
 function hasExpired(rules: string): boolean {
   return [...rules.matchAll(/unavailable_after\s*:\s*([^,]*(?:,\s*\d[^,]*)?)/gi)].some(([, date]) => Date.parse(date.trim()) < Date.now());
 }
+
+/** One that never ends stays, since it may only be text. */
+const withoutHtmlComments = (html: string) => html.split("<!--").map((part, index) => (index > 0 && part.includes("-->") ? part.slice(part.indexOf("-->") + 3) : part)).join(" ");
 
 /** A pattern that is used at once, as in "if (on) /x/.test(y)": after ")" a "/" may also divide. */
 const USED_PATTERN = /^\/(?:\[(?:\\.|[^\]\\\n])+\]|\\.|[^/\\[\n])+\/[a-z]*\s*\.\s*(?:test|exec)\b/;
@@ -214,7 +217,7 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = fitsPhone(viewport) ? [] : (withoutComments(scan.code).replaceAll("\\", "").match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}>/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const tags = fitsPhone(viewport) ? [] : (withoutHtmlComments(withoutComments(scan.code).replaceAll("\\", "")).match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}>/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
   const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
