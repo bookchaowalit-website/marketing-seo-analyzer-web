@@ -67,6 +67,9 @@ function hasExpired(rules: string): boolean {
   return [...rules.matchAll(/unavailable_after\s*:\s*([^,]*(?:,\s*\d[^,]*)?)/gi)].some(([, date]) => Date.parse(date.trim()) < Date.now());
 }
 
+/** Leaves out the comments of a script; the "//" of an address stays. */
+const withoutComments = (code: string) => code.replace(/\/\*[^*]{0,2000}\*\/|(?<![^\s;{}])\/\/[^\n]*/g, " ");
+
 export function groupScore(items: Item[]): number | null {
   const counted = items.filter((item) => item.state !== "na");
   const total = counted.reduce((sum, item) => sum + item.weight, 0);
@@ -130,7 +133,7 @@ export function checkStore(page: PageInput): StoreReport {
     "คำตอบสั้นและตรงคำถาม ทั้งคนและ AI หยิบไปใช้ได้ง่าย", "เพิ่มคำถามจริงจากแชท 3–5 ข้อ เช่น ส่งกี่วัน เปลี่ยนไซซ์ได้ไหม พร้อมคำตอบสั้น ๆ");
 
   const links = scan.anchors.filter((anchor) => anchor.href !== ""); // without an address there is nothing to press
-  const scripts = scan.scripts.replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
+  const scripts = withoutComments(scan.scripts).replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
   const drawnLater = scan.loading; // what is missing from the HTML may still be on the screen
   const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
   const chat = links.some((link) => opensChat(link.href, url));
@@ -153,8 +156,7 @@ export function checkStore(page: PageInput): StoreReport {
     "ไม่เห็นราคา หลายคนจะไปเทียบร้านอื่นก่อน", "ใส่ราคา หรืออย่างน้อย “เริ่มต้น … บาท” (ถ้าหน้านี้ไม่ใช่หน้าขาย ให้ลองตรวจลิงก์หน้าสินค้าแทน)");
 
   // "Review cart" is a step of paying. Only a label of its own is left out: "Review" may be a heading above "Cart was easy to use".
-  const payLabels = page.html.match(/>\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*</gi)?.length ?? 0;
-  const review = REVIEW.test(scan.text) || (scan.text.match(/\breviews?\b/gi)?.length ?? 0) > payLabels || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
+  const review = REVIEW.test(scan.text) || (scan.text.match(/\breviews?\b/gi)?.length ?? 0) > scan.payLabels || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
   add("buy", "reviews", 4, "มีรีวิวจากลูกค้า", review ? ["pass", "พบส่วนที่พูดถึงรีวิว"] : ["warn", "ไม่พบรีวิวในหน้านี้"],
     "คนที่ยังไม่รู้จักร้าน เชื่อคำของลูกค้าคนอื่นมากกว่าคำโฆษณา", "วางรีวิวจริง 2–3 ข้อความใกล้ปุ่มซื้อ (ใช้รีวิวจริงที่ลูกค้าอนุญาตเท่านั้น)");
 
@@ -165,7 +167,7 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = fitsPhone(viewport) ? [] : (scan.code.replace(/\/\*[^*]{0,2000}\*\/|(?<![^\s;{}])\/\/[^\n]*/g, " ").match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const tags = fitsPhone(viewport) ? [] : (withoutComments(scan.code).match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
   const maybePhone = tags.flatMap((tag) => scanPage(`${tag.replaceAll("\\", "")}>`).metas).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";

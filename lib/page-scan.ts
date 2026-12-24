@@ -20,6 +20,8 @@ export type PageScan = {
   code: string;
   /** Grey boxes that hold the place of something still to load, or the empty box that Next.js or Nuxt draws the page in. */
   loading: boolean;
+  /** Labels such as "Review cart": a step of paying, not what customers say. */
+  payLabels: number;
   text: string;
 };
 
@@ -100,7 +102,7 @@ function hasPrice(node: unknown, depth = 0): boolean {
 /** `xhtml`: the page was sent as XHTML, where "/>" ends any tag. */
 export function scanPage(html: string, xhtml = false): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", loading: false, text: "" };
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", loading: false, payLabels: 0, text: "" };
   const types = new Set<string>();
   const scripts: string[] = [];
   const code: string[] = [];
@@ -236,6 +238,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (source === "" || templates > 0) return;
     const piece = asWritten ? source : decodeEntities(source);
     text.push(piece);
+    if (piece.length < 100 && /^\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*$/i.test(piece)) scan.payLabels += 1;
     for (const current of Object.values(open)) {
       if (current.size >= MAX_LABEL) continue;
       const part = piece.replace(/\s+/g, " ").slice(0, MAX_LABEL - current.size);
@@ -290,10 +293,10 @@ export function scanPage(html: string, xhtml = false): PageScan {
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
-    const emptyApp = /^__(next|nuxt)$/.test(attributes.id ?? "") && /^\s*<\//.test(html.slice(at, at + 200));
+    const emptyApp = /^__(next|nuxt)$/.test(attributes.id ?? "") && /^(?:\s|<!--[^>]*-->)*<\//.test(html.slice(at, at + 200));
     const displays = [...(attributes.style ?? "").replace(/\/\*[^*]{0,200}\*\//g, " ").matchAll(/(?:^|;)\s*display\s*:\s*([\w-]+)(\s*!\s*important)?/gi)];
     const display = (displays.findLast((rule) => rule[2]) ?? displays.at(-1))?.[1].toLowerCase(); // the last one counts
-    const hidden = display === "none" || (name === "dialog" && !("open" in attributes)) || ("hidden" in attributes && display === undefined); // kept for later, such as for a search
+    const hidden = display === "none" || (/^(dialog|details)$/.test(name) && !("open" in attributes)) || ("hidden" in attributes && display === undefined); // kept for later, such as for a search
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
