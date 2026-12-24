@@ -129,7 +129,7 @@ describe("checkStore", () => {
   it("counts only what can be pressed as a buy button", () => {
     const action = (html: string) => state(page(html), "action");
     for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', '<a href="/buy" aria-disabled="true">ซื้อเลย</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>', "<fieldset disabled><fieldset></fieldset><button>ซื้อเลย</button></fieldset>"]) expect(action(html), html).toBe("fail");
-    for (const html of ["<fieldset disabled></fieldset><button>ซื้อเลย</button>", '<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
+    for (const html of ["<fieldset disabled></fieldset><button>ซื้อเลย</button>", "<fieldset disabled><legend><button>ซื้อเลย</button></legend></fieldset>", '<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
   });
   it("still reads the button and price at the end of a very long page", () => {
     const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);

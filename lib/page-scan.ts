@@ -69,6 +69,7 @@ export function scanPage(html: string): PageScan {
   const text: string[] = [];
   const fieldsets: boolean[] = []; // the open ones; a disabled one switches off the buttons inside it
   let disabledFieldsets = 0;
+  let inLegend = false; // a legend's own buttons keep working
   let templates = 0; // open <template>s: what is inside is not on the page
   // Text of the open heading, link or button; one of each can be open at a time.
   const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};
@@ -117,6 +118,7 @@ export function scanPage(html: string): PageScan {
     at = end + 1;
     if (!name) continue;
     if (BLOCK.test(name)) addText(" ");
+    if (name === "legend" && templates === 0) inLegend = !closing;
     if (name === "template") templates = Math.max(0, templates + (closing ? -1 : 1));
     if (closing) {
       if (templates === 0) close(name);
@@ -131,7 +133,7 @@ export function scanPage(html: string): PageScan {
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
-    const disabled = (name !== "a" && ("disabled" in attributes || disabledFieldsets > 0)) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
+    const disabled = (name !== "a" && ("disabled" in attributes || (disabledFieldsets > 0 && !inLegend))) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "fieldset") {
       fieldsets.push("disabled" in attributes);
       if ("disabled" in attributes) disabledFieldsets += 1;
