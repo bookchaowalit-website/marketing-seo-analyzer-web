@@ -107,7 +107,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
   let templates = 0; // open <template>s: what is inside is not on the page
   // Open boxes, outermost first. A disabled <fieldset> switches off the buttons inside it, except those in its first
   // <legend> child; each box remembers what it added to `blocking`, to take it back when it or a box around it ends.
-  const boxes: { name: string; adds: number; hasLegend: boolean; ended?: string[] }[] = [];
+  const boxes: { name: string; adds: number; hides: number; hasLegend: boolean; ended?: string[] }[] = [];
   let ended: string[] = []; // styling to open again; what waited outside a cell is kept with the cell
   const places = new Map<string, number[]>(); // where in `boxes` each name was opened, so no end tag searches the list
   const lastPlace = (name: string) => {
@@ -118,11 +118,13 @@ export function scanPage(html: string, xhtml = false): PageScan {
   const strong: number[] = []; // where the boxes are that hold back a weak end tag
   const edges: number[] = []; // where the boxes are that no end tag reaches out of
   let blocking = 0;
+  let hiding = 0; // open boxes that are not on the screen
   const endFrom = (place: number, forGood = -1) => {
     const styles: string[] = [];
     let cell: string[] | undefined;
     for (const [index, box] of boxes.splice(place).entries()) {
       blocking -= box.adds;
+      hiding -= box.hides;
       if (!cell && STYLING.test(box.name) && place + index !== forGood) styles.push(box.name);
       cell ??= box.ended;
     }
@@ -143,7 +145,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     places.get(name)?.push(boxes.length);
     if (STRONG.test(name)) strong.push(boxes.length);
     if (EDGE.test(name)) edges.push(boxes.length);
-    boxes.push({ name, adds, hasLegend: false, ended: APART.test(name) ? ended.splice(0) : undefined });
+    boxes.push({ name, adds, hides: 0, hasLegend: false, ended: APART.test(name) ? ended.splice(0) : undefined });
   };
   /** Opens the ended styling again, before text or a tag that goes inside it. */
   const reopen = () => {
@@ -158,7 +160,8 @@ export function scanPage(html: string, xhtml = false): PageScan {
       const box = boxes[at];
       if (box.name === "" || STYLING.test(box.name)) continue;
       blocking -= box.adds;
-      Object.assign(box, { name: "", adds: 0 });
+      hiding -= box.hides;
+      Object.assign(box, { name: "", adds: 0, hides: 0 });
     }
   };
   const openBox = (name: string, disabled: boolean) => {
@@ -287,12 +290,17 @@ export function scanPage(html: string, xhtml = false): PageScan {
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     if (attributes.id === "__next" || attributes.id === "__nuxt") scan.appBox = true;
     const hidden = "hidden" in attributes || /display\s*:\s*none/i.test(attributes.style ?? ""); // kept for later, such as for a search
-    if (!hidden && (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "svg") reopen();
     else if (!formula && !empty && (!raw || name === "xmp")) openBox(name, "disabled" in attributes);
+    const box = boxes.at(-1);
+    if (hidden && !empty && box?.name === name && box.hides === 0) {
+      box.hides = 1;
+      hiding += 1;
+    }
+    if (!hidden && hiding === 0 && (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {

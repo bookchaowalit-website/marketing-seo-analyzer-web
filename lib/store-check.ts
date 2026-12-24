@@ -30,7 +30,7 @@ const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|
 // Joining the members' club, a newsletter or the staff is not buying, though "สมัครเรียน" is.
 const JOIN = /สมัคร(?:เป็น)?(?:สมาชิก|งาน|ใหม่|รับข่าวสาร)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
-const BUY_IN_SCRIPT = /(?<!วิธี|วิธีการ|วิธีหยิบ|วิธีเพิ่ม)(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/i;
+const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/gi;
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
 const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
@@ -135,7 +135,7 @@ export function checkStore(page: PageInput): StoreReport {
   const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
   const chat = links.some((link) => opensChat(link.href, url));
   // Whole addresses: a share link may carry a chat address inside. An address in a script does not prove there is a button.
-  const chatInScript = (scripts.match(/https?:\/\/[^\s"'`<>]+/gi) ?? []).some((link) => CHAT_IN_SCRIPT.test(link) && opensChat(link, url));
+  const chatInScript = (scripts.match(/(?<!=)https?:\/\/[^\s"'`<>]+/gi) ?? []).some((link) => CHAT_IN_SCRIPT.test(link) && opensChat(link, url));
   const contact = links.some((link) => /^mailto:[^?]*@/i.test(link.href) || /ติดต่อ|contact/i.test(link.text));
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
@@ -147,7 +147,8 @@ export function checkStore(page: PageInput): StoreReport {
   };
   const shopLink = links.find((link) => /^\s*shop\s*$/i.test(link.text) && opensPage(link.href))?.text;
   const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text)) ?? shopLink?.trim();
-  add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || BUY_IN_SCRIPT.test(scripts) ? ["warn", later] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
+  const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => !GUIDE.test(scripts.slice(Math.max(0, index - 80), index).split(/["'`<>\n]/).pop() ?? "")); // not "how to add to cart"
+  add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
   const price = PRICE.test(scan.text) || scan.schemaPrice;
@@ -164,11 +165,12 @@ export function checkStore(page: PageInput): StoreReport {
 
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
-  // A script may write one tag for phones and one for computers; a width it writes for a computer only does not help a phone.
-  const written = viewport ? [] : (scan.scripts.match(/<meta\s(?:[^>]{0,200}\s)?name=\\?["']?viewport\\?["'\s][^>]{0,300}/gi) ?? []);
-  const maybePhone = written.some((tag) => {
-    const width = /[\s"',;]width\s*=\s*(\d+)/i.exec(tag);
-    return fitsPhone(tag) || !width || Number(width[1]) <= 500;
+  // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
+  const tags = viewport ? [] : (scan.scripts.match(/<meta\s[^>]{0,500}/gi) ?? []).map((tag) => `${tag.replaceAll("\\", "")}>`);
+  const maybePhone = scanPage(tags.join("")).metas.some((tag) => {
+    if (tag.name?.toLowerCase() !== "viewport") return false;
+    const content = tag.content ?? "";
+    return fitsPhone(content) || !/^[\w\s=.,;-]*$/.test(content) || Number(/(?:^|[\s,;])width\s*=\s*(\d+)/i.exec(content)?.[1]) <= 500;
   });
   add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", fitsPhone(viewport) ? ["pass", "ตั้งค่าแล้ว"] : maybePhone ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
