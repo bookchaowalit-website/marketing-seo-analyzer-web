@@ -21,8 +21,8 @@ export type PageScan = {
 
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
-/** Elements that can hold a fieldset or come between it and its legend, and that have an end tag. */
-const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|tbody|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center)$/;
+/** Elements that can hold a fieldset or come between it and its legend, and that have an end tag; also a site's own elements, such as <shop-options>. */
+const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|[a-z]+-.*)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
 const STYLING = /^(b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -78,8 +78,18 @@ export function scanPage(html: string): PageScan {
   const places = new Map<string, number[]>(); // where in `boxes` each name is open, so no end tag searches the list
   const lastPlace = (name: string) => places.get(name)?.at(-1) ?? -1;
   let blocking = 0;
+  const endFrom = (place: number) => {
+    for (const box of boxes.splice(place)) {
+      blocking -= box.adds;
+      places.get(box.name)?.pop();
+    }
+  };
   const openBox = (name: string, disabled: boolean) => {
-    if (/^t/.test(name) && name !== "table" && lastPlace("table") < 0) return; // a cell outside a table is ignored
+    if (/^t/.test(name) && name !== "table") {
+      if (lastPlace("table") < 0) return; // a cell outside a table is ignored
+      const above = name === "tr" ? ["table", "thead", "tbody", "tfoot"] : /^t[dh]$/.test(name) ? ["table", "thead", "tbody", "tfoot", "tr"] : ["table"];
+      endFrom(Math.max(...above.map(lastPlace)) + 1); // a new cell or row ends the one before it
+    }
     if (name === "form" && lastPlace("form") >= 0) return; // so is a form inside a form
     const parent = boxes.at(-1);
     let adds = name === "fieldset" && disabled ? 1 : 0;
@@ -96,7 +106,7 @@ export function scanPage(html: string): PageScan {
     const place = lastPlace(name);
     // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and the others here do not end a fieldset.
     const cell = name === "table" ? -1 : /^t/.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
-    const fieldset = /^(span|label|legend)$/.test(name) ? lastPlace("fieldset") : -1;
+    const fieldset = /^(span|label|legend|[a-z]+-.*)$/.test(name) ? lastPlace("fieldset") : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < fieldset || place < list) return;
     if (name === "form") while (/^(li|dd|dt)$/.test(boxes.at(-1)?.name ?? "")) places.get(boxes.pop()?.name ?? "")?.pop(); // these need no end tag
@@ -104,10 +114,7 @@ export function scanPage(html: string): PageScan {
       boxes[place].name = "";
       places.get(name)?.pop();
     } else {
-      for (const box of boxes.splice(place)) {
-        blocking -= box.adds;
-        places.get(box.name)?.pop();
-      }
+      endFrom(place);
     }
     while (boxes.at(-1)?.name === "") boxes.pop();
   };

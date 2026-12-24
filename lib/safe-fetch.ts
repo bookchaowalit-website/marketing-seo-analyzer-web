@@ -140,7 +140,7 @@ const isEncoding = (label: string) => {
 function metaCharset(start: string): string | undefined {
   for (const meta of scanPage(start).metas) {
     const named = meta.charset !== undefined ? meta.charset.trim() : /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
-    if (named && isEncoding(named)) return named;
+    if (named && isEncoding(named)) return /^utf-?16/i.test(named) ? "utf-8" : named; // a tag that could be read is not in UTF-16
   }
 }
 
