@@ -235,9 +235,11 @@ describe("checkStore", () => {
   });
   it("lets any tag end with /> on a page sent as XHTML, and only there", () => {
     const buy = "<button>ซื้อเลย</button>";
-    for (const html of [`<fieldset disabled=""><mark /><legend>${buy}</legend></fieldset>`, `<xmp />${buy}`, `<fieldset disabled="" />${buy}`]) {
+    for (const html of [`<fieldset disabled=""><mark /><legend>${buy}</legend></fieldset>`, `<xmp />${buy}`, `<fieldset disabled="" />${buy}`, `<template />${buy}`, `<template><script src="/a.js" /></template>${buy}`]) {
       expect([state(page(html, { xhtml: true }), "action"), state(page(html), "action")], html).toEqual(["pass", "fail"]);
     }
+    expect(state(page('<a href="/buy" /><p>ซื้อเลย</p>', { xhtml: true }), "action")).toBe("fail");
+    expect(state(page("<xmp>&#3647;390</xmp>", { xhtml: true }), "price")).toBe("pass");
   });
   it("reads the example code of an <xmp> as text on the page", () => {
     expect(state(page("<xmp><b>390 บาท</b></xmp>"), "price")).toBe("pass");

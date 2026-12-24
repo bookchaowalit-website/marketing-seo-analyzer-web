@@ -260,7 +260,10 @@ export function scanPage(html: string, xhtml = false): PageScan {
     at = end + 1;
     if (!name) continue;
     if (BLOCK.test(name)) addText(" ");
-    if (name === "template") templates = Math.max(0, templates + (closing ? -1 : 1));
+    const selfClosed = html[end - 1] === "/";
+    const empty = xhtml && selfClosed;
+    const raw = RAW.has(name) && !((xhtml || formula) && /^(xmp|noembed|noframes)$/.test(name)); // these three are plain tags outside HTML
+    if (name === "template" && !empty) templates = Math.max(0, templates + (closing ? -1 : 1));
     if (closing) {
       if (templates > 0) continue;
       if (name === "math" || name === "p" || name === "br" || lastPlace(name) >= 0) formula = false; // so does the end of a box around it
@@ -269,21 +272,20 @@ export function scanPage(html: string, xhtml = false): PageScan {
       continue;
     }
     if (templates > 0) {
-      if (!RAW.has(name)) continue;
+      if (!raw || empty) continue;
       const stop = rawEnd(lower, name, at); // a script's text may look like tags
       if (stop < 0) break;
       at = stop;
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
-    const selfClosed = html[end - 1] === "/";
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "svg") reopen();
-    else if (!formula && !(xhtml && selfClosed) && (!RAW.has(name) || name === "xmp")) openBox(name, "disabled" in attributes);
+    else if (!formula && !empty && (!raw || name === "xmp")) openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -300,7 +302,8 @@ export function scanPage(html: string, xhtml = false): PageScan {
       const href = disabled ? "" : decodeEntities(attributes.href ?? "").trim();
       open[name] = { parts: attributes["aria-label"] ? [`${decodeEntities(attributes["aria-label"])} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
-    if (!RAW.has(name) || (selfClosed && (xhtml || name !== "xmp")) || (formula && /^(xmp|noembed|noframes)$/.test(name))) continue; // HTML ends only an <svg/> there, but reading on loses less than stopping
+    if (empty) close(name);
+    if (!raw || empty || (selfClosed && name !== "xmp")) continue; // HTML ends only an <svg/> there, but reading on loses less than stopping
     const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
     if (name === "xmp") addText(content, true);
