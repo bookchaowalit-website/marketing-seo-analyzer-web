@@ -318,7 +318,7 @@ describe("what real shops do", () => {
   it("does not take joining a members' club or the staff for buying", () => {
     for (const text of ["สมัครสมาชิก", "สมัครงาน", "สมัครใหม่", "เข้าสู่ระบบ / สมัครสมาชิก"]) expect(state(page(`<a href="/x">${text}</a>`), "action"), text).toBe("fail");
     for (const text of ["สมัครเรียน", "ช้อปเลย", "ช็อปเลย", "Shop", "สมัครสมาชิกและสั่งซื้อ"]) expect(state(page(`<a href="/x"> ${text} </a>`), "action"), text).toBe("pass");
-    expect(state(page('<a href="/x">Shopping bag</a>'), "action")).toBe("fail");
+    for (const html of ['<a href="/x">Shopping bag</a>', '<a href="/p">Shop</a>', '<a href="#shop">Shop</a>', '<a href="javascript:;">Shop</a>', "<button>Shop</button>"]) expect(state(page(html), "action"), html).toBe("fail");
   });
   it("does not take a cart to look over for customer reviews", () => {
     expect(state(page("<h6>Review Cart</h6><p>Review your order</p>"), "reviews")).toBe("warn");
@@ -336,13 +336,18 @@ describe("what real shops do", () => {
       expect(detail(html, "action")).toContain("อาจโหลดทีหลัง");
     }
     const full = `<div id="__next">${"ร้านแก้ว ".repeat(50)}</div>`;
-    expect([state(page(full), "action"), state(page(full), "contact")]).toEqual(["fail", "fail"]);
+    for (const rest of ["", '<div hidden class="skeleton"></div>', '<div class="skeleton" style="display: none"></div>', '<script type="application/json">{"q":"วิธีสั่งซื้อ: โทรเข้าร้าน"}</script>']) {
+      expect([state(page(full + rest), "action"), state(page(full + rest), "contact")], rest).toEqual(["fail", "fail"]);
+    }
     expect(state(page('<script>var t={"add":"\\u0e43\\u0e2a\\u0e48\\u0e15\\u0e30\\u0e01\\u0e23\\u0e49\\u0e32"}</script>'), "action")).toBe("warn");
     for (const html of ["<p>ร้าน</p>", '<!-- <div id="__next"> --><p>ร้าน</p>']) expect(state(page(html), "action"), html).toBe("fail");
   });
   it("does not blame a shop that sets the phone width with a script", () => {
     expect(state(page(`<script>document.write('<meta name="viewport" content="width=375">')</script>`), "mobile")).toBe("na");
     expect(state(page(`<script>f.innerHTML='<input name="viewport-mode"><meta name="viewport-x"><meta data-name="viewport">'</script>`), "mobile")).toBe("fail");
+    expect(state(page(`<script>phone ? w('<meta name="viewport" content="width=375">') : w('<meta name="viewport" content="width=1280">')</script>`), "mobile")).toBe("na");
+    expect(state(page(`<script>w('<meta name="viewport" content="width=1280">')</script>`), "mobile")).toBe("fail");
+    expect(state(page(`<script>w('<meta name="viewport" content="' + c + '">')</script>`), "mobile")).toBe("na");
     expect(state(page('<meta name="viewport" content="width=1280"><script>x="<meta name=\'viewport\'"</script>'), "mobile")).toBe("fail");
   });
   it("names structured data that is broken next to some that works", () => {

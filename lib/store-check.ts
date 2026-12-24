@@ -25,11 +25,12 @@ const CHAT_IN_SCRIPT = /^https?:\/\/(?:line\.me\/(?:R\/)?(?:ti\/p\/)[@~%\w]|page
 const CHAT_HOST = /(?:^|\.)(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)$/;
 const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
-const BUY = /^shop$|ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
+const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
 // Joining the members' club, a newsletter or the staff is not buying, though "สมัครเรียน" is.
 const JOIN = /สมัคร(?:เป็น)?(?:สมาชิก|งาน|ใหม่|รับข่าวสาร)/g;
-const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|สั่งซื้อ|\badd to (?:cart|bag)\b|\bbuy now\b/i;
+// "สั่งซื้อ" alone is too often part of a guide.
+const BUY_IN_SCRIPT = /(?<!วิธี|วิธีการ|วิธีหยิบ|วิธีเพิ่ม)(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/i;
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
 const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
@@ -139,7 +140,13 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text));
+  // A menu entry "Shop" counts when it opens another page.
+  const opensPage = (href: string) => {
+    const to = URL.canParse(href, url) ? new URL(href, url) : url;
+    return /^https?:$/.test(to.protocol) && (to.host !== url.host || to.pathname + to.search !== path);
+  };
+  const shopLink = links.find((link) => /^\s*shop\s*$/i.test(link.text) && opensPage(link.href))?.text;
+  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text)) ?? shopLink?.trim();
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || BUY_IN_SCRIPT.test(scripts) ? ["warn", later] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
@@ -156,7 +163,14 @@ export function checkStore(page: PageInput): StoreReport {
     "ตอบข้อกังวลก่อนจ่ายเงิน: กี่วันถึง เสียหายทำยังไง", "ใส่ระยะเวลาส่งและเงื่อนไขคืนของสั้น ๆ พร้อมลิงก์ไปหน้านโยบาย");
 
   const viewport = meta("viewport");
-  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width/i.test(viewport) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(viewport)?.[1]) === 1 ? ["pass", "ตั้งค่าแล้ว"] : !viewport && /<meta\s(?:[^>]{0,200}\s)?name=\\?["']?viewport\\?["'\s]/i.test(scan.scripts) ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
+  const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
+  // A script may write one tag for phones and one for computers; a width it writes for a computer only does not help a phone.
+  const written = viewport ? [] : (scan.scripts.match(/<meta\s(?:[^>]{0,200}\s)?name=\\?["']?viewport\\?["'\s][^>]{0,300}/gi) ?? []);
+  const maybePhone = written.some((tag) => {
+    const width = /[\s"',;]width\s*=\s*(\d+)/i.exec(tag);
+    return fitsPhone(tag) || !width || Number(width[1]) <= 500;
+  });
+  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", fitsPhone(viewport) ? ["pass", "ตั้งค่าแล้ว"] : maybePhone ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
 
   const tagManager = /googletagmanager\.com\/gtm|\bGTM-\w/i.test(scan.scripts);

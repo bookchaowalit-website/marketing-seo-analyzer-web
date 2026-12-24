@@ -286,7 +286,8 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     if (attributes.id === "__next" || attributes.id === "__nuxt") scan.appBox = true;
-    if (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? "")) scan.loading = true;
+    const hidden = "hidden" in attributes || /display\s*:\s*none/i.test(attributes.style ?? ""); // kept for later, such as for a search
+    if (!hidden && (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
