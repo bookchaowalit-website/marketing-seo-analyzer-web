@@ -1,0 +1,159 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { DashFoot, DashTop, Pill, type Tone } from "@/components/dashboard-shell";
+import { GROUPS, STATE_LABEL, formatStoreReport, storeVerdict, type State, type StoreReport } from "@/lib/store-check";
+import { sampleReport } from "@/lib/store-sample";
+
+const TONE: Record<State, Tone> = { pass: "green", warn: "amber", fail: "red", na: "grey" };
+const meterTone = (score: number) => (score >= 80 ? "green" : score >= 55 ? "amber" : "red");
+
+export default function StoreCheck() {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ report: StoreReport; sample: boolean } | null>(null);
+  const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The result appears below the form: move there, so phone and screen-reader users notice it.
+  useEffect(() => {
+    if (result) heading.current?.focus();
+  }, [result]);
+
+  const show = (report: StoreReport, sample: boolean) => {
+    setCopied("idle");
+    setError("");
+    setResult({ report, sample });
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!url.trim()) return setError("ใส่ลิงก์ร้านก่อน เช่น myshop.com");
+    setBusy(true);
+    setError("");
+    setResult(null);
+    try {
+      const response = await fetch("/api/store-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
+      const data = (await response.json()) as { report?: StoreReport; error?: string };
+      if (data.report) show(data.report, false);
+      else setError(data.error ?? "ตรวจไม่สำเร็จ ลองใหม่อีกครั้ง");
+    } catch {
+      setError("เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("done");
+    } catch {
+      setCopied("failed");
+    }
+  };
+
+  return (
+    <div className="ds">
+      <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
+      <DashTop name="ตรวจร้านออนไลน์" tagline="ฟรี ไม่ต้องสมัคร" />
+      <main id="main" tabIndex={-1} className="ds-main">
+        <div className="ds-head">
+          <div>
+            <h1>ร้านออนไลน์ของคุณ ควรแก้อะไรก่อน</h1>
+            <p>ใส่ลิงก์หน้าแรกหรือหน้าสินค้า แล้วดูคะแนนพร้อมวิธีแก้เป็นภาษาคน</p>
+          </div>
+        </div>
+
+        <section className="ds-panel" aria-label="ใส่ลิงก์ร้าน">
+          <form className="sc-form" onSubmit={submit} noValidate>
+            <label className="ds-field">ลิงก์ร้าน
+              <input className="ds-input" type="url" inputMode="url" name="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="myshop.com" autoComplete="url" autoCapitalize="none" spellCheck={false} maxLength={2000} aria-invalid={error ? true : undefined} aria-describedby={error ? "check-error" : undefined} />
+            </label>
+            <button type="submit" className={`ds-button${busy ? " sc-button-busy" : ""}`} aria-disabled={busy}>{busy ? "กำลังตรวจ…" : "ตรวจร้าน"}</button>
+          </form>
+          <p className="ds-sr" role="status">{busy ? "กำลังตรวจร้าน อาจใช้เวลาถึง 15 วินาที" : ""}</p>
+          {error ? <p id="check-error" className="sc-error" role="alert">{error}</p> : null}
+          {!result && !busy ? <button type="button" className="ds-plain" style={{ marginTop: 8 }} onClick={() => show(sampleReport(), true)}>ดูตัวอย่างผลตรวจ</button> : null}
+        </section>
+
+        {result ? <Result {...result} heading={heading} copied={copied} onCopy={copy} /> : (
+          <section className="ds-panel" aria-labelledby="about-heading">
+            <div className="ds-panel-head"><h2 id="about-heading">ตรวจ 4 เรื่องที่ทำให้ขายได้</h2></div>
+            <ul className="sc-groups">
+              {GROUPS.map((group) => <li key={group.id}>{group.name}<small>{group.about}</small></li>)}
+            </ul>
+          </section>
+        )}
+
+        <p className="ds-note">ระบบเปิดดูเฉพาะหน้าที่คุณใส่ กับไฟล์ robots.txt และ sitemap ของเว็บนั้น ไม่เก็บผลตรวจไว้ คะแนนมาจากโค้ดที่เว็บส่งมาเท่านั้น ส่วนที่โหลดทีหลังอาจมองไม่เห็น และไม่ใช่การรับประกันอันดับหรือยอดขาย</p>
+      </main>
+      <DashFoot source="https://github.com/bookchaowalit-website/marketing-seo-analyzer-web" />
+    </div>
+  );
+}
+
+function Result({ report, sample, heading, copied, onCopy }: { report: StoreReport; sample: boolean; heading: React.RefObject<HTMLHeadingElement | null>; copied: "idle" | "done" | "failed"; onCopy: (text: string) => void }) {
+  const text = formatStoreReport(report, sample);
+  const top = report.top.map((id) => report.items.find((item) => item.id === id)!);
+  return (
+    <div className="sc-result">
+      <div className="ds-grid">
+        <section className="ds-panel" aria-labelledby="score-heading">
+          <div className="sc-score">
+            <div className="sc-score-number">{report.score}<small> / 100</small></div>
+            <div>
+              <h2 id="score-heading" ref={heading} tabIndex={-1}>{storeVerdict(report.score)}</h2>
+              <p>{report.url} {sample ? <Pill tone="grey">ร้านตัวอย่าง</Pill> : null}</p>
+              {report.truncated ? <p>หน้านี้ใหญ่มาก จึงตรวจเฉพาะ 2 MB แรก</p> : null}
+            </div>
+          </div>
+          {top.length ? (
+            <>
+              <div className="ds-panel-head" style={{ marginTop: 24 }}><h2>แก้ {top.length} เรื่องนี้ก่อน</h2></div>
+              <ol className="sc-top">
+                {top.map((item) => <li key={item.id}><strong>{item.name}</strong><span>{item.fix}</span><span className="sc-why">{item.why}</span></li>)}
+              </ol>
+            </>
+          ) : <p className="ds-callout"><strong>ไม่พบเรื่องที่ต้องแก้ในหน้านี้</strong><span>ลองตรวจหน้าสินค้าที่ขายดีที่สุดต่อ</span></p>}
+        </section>
+        <section className="ds-panel" aria-labelledby="groups-heading">
+          <div className="ds-panel-head"><h2 id="groups-heading">คะแนนแต่ละเรื่อง</h2></div>
+          <ul className="sc-groups">
+            {report.groups.map((group) => (
+              <li key={group.id}>{group.name}<span>{group.score ?? "–"}</span>
+                <span className="ds-meter" data-tone={meterTone(group.score ?? 0)} aria-hidden="true"><span style={{ width: `${group.score ?? 0}%` }} /></span>
+              </li>
+            ))}
+          </ul>
+          <div className="ds-actions sc-noprint" style={{ marginTop: 20 }}>
+            <button type="button" className="ds-button" onClick={() => onCopy(text)}>{copied === "done" ? "คัดลอกแล้ว" : "คัดลอกผลตรวจ"}</button>
+            <span className="ds-sr" role="status">{copied === "done" ? "คัดลอกผลตรวจแล้ว" : ""}</span>
+          </div>
+          {copied === "failed" ? <label className="ds-field" style={{ marginTop: 12 }}>คัดลอกให้ไม่ได้ เลือกข้อความแล้วคัดลอกเอง<textarea className="ds-input" readOnly value={text} /></label> : null}
+        </section>
+      </div>
+
+      {GROUPS.map((group) => (
+        <section key={group.id} className="ds-panel" aria-labelledby={`group-${group.id}`}>
+          <div className="ds-panel-head"><div><h2 id={`group-${group.id}`}>{group.name}</h2><p>{group.about}</p></div></div>
+          <ul className="ds-rows">
+            {report.items.filter((item) => item.group === group.id).map((item) => (
+              <li key={item.id} className="ds-row">
+                <span className="ds-row-name">{item.name}</span>
+                <span className="ds-row-detail">{item.detail}</span>
+                {item.state === "fail" || item.state === "warn" ? <span className="ds-row-detail">วิธีแก้: {item.fix}</span> : null}
+                <span className="ds-row-value"><Pill tone={TONE[item.state]}>{STATE_LABEL[item.state]}</Pill></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      <section className="ds-panel sc-noprint" aria-labelledby="help-heading">
+        <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยแก้</h2><p>คัดลอกผลตรวจ แล้วส่งมาคุยกันได้</p></div></div>
+        <a className="sc-link" href="https://bookchaowalit.com/th/contact">ติดต่อ Bookchaowalit</a>
+      </section>
+    </div>
+  );
+}

@@ -28,7 +28,9 @@ export function parseAttributes(tag: string): Record<string, string> {
   const inner = tag.replace(/^<\s*[a-z0-9-]+/i, "").replace(/\/?>$/, "");
   const attributes: Record<string, string> = {};
   for (const match of inner.matchAll(ATTRIBUTE)) {
-    attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
+    const name = match[1].toLowerCase();
+    // As in a browser, the first of two equal attributes counts.
+    if (!Object.hasOwn(attributes, name)) attributes[name] = match[2] ?? match[3] ?? match[4] ?? "";
   }
   return attributes;
 }

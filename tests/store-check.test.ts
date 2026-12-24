@@ -1,0 +1,188 @@
+import { describe, expect, it, vi } from "vitest";
+import { scanPage, decodeEntities } from "@/lib/page-scan";
+import { isAllowed, matchesPath, normalizePath, parseRobots } from "@/lib/robots";
+import { rateLimit } from "@/lib/rate-limit";
+import { checkStore, formatStoreReport, groupScore, storeVerdict, type PageInput } from "@/lib/store-check";
+import { sampleReport } from "@/lib/store-sample";
+
+const page = (html: string, extra: Partial<PageInput> = {}) => checkStore({ url: "https://shop.test/p", html, bytes: html.length, truncated: false, ms: 300, xRobots: "", robots: parseRobots(""), sitemap: "found", ...extra });
+const state = (report: ReturnType<typeof page>, id: string) => report.items.find((item) => item.id === id)!.state;
+
+const GOOD = `<html><head><title>แก้วเซรามิกทำมือ ส่งฟรี | บ้านดิน</title><meta name="description" content="${"แก้วเซรามิกทำมือ สั่งวันนี้ส่งพรุ่งนี้ ".repeat(3)}">
+<meta name=viewport content="width=device-width"><meta property="og:title" content="a"><meta property="og:image" content="b">
+<script type="application/ld+json">{"@graph":[{"@type":"Product","offers":{"@type":"Offer"}},{"@type":["FAQPage","x"]}]}</script>
+<script src="https://www.googletagmanager.com/gtag/js?id=G-1"></script><script>fbq('init')</script></head><body><h1><span>แก้ว</span>ทำมือ</h1><h2>ส่งกี่วัน ถึงไหม?</h2>
+<img src=a alt="แก้วฟ้า"><p>${"รายละเอียดสินค้า ".repeat(50)} 390 บาท รีวิวจากลูกค้า จัดส่งทั่วไทย</p><a href="https://line.me/R/ti/p/@x">ทัก</a><button>หยิบใส่ตะกร้า</button></body></html>`;
+
+describe("scanPage", () => {
+  it("reads headings, links, buttons, schema and text, and leaves scripts and comments out of the text", () => {
+    const scan = scanPage(`<!-- <h1>no</h1> --><TITLE>A &amp; B</TITLE><h1 title="x > y">Hi <b>there</b></h1><a href="/a?x=1&amp;y=2" aria-label="ตะกร้า"><img alt="cart"></a><button>ซื้อ</button><script>var a="<h1>no</h1>"</script><p>1 < 2</p>`);
+    expect(scan).toMatchObject({ title: "A & B", h1: ["Hi there"], anchors: [{ href: "/a?x=1&y=2", text: "ตะกร้า cart" }], buttons: ["ซื้อ"], images: { total: 1, withAlt: 1 } });
+    expect(scan.text).toContain("1 < 2");
+    expect(scan.text).not.toContain("no");
+  });
+  it("counts broken schema and keeps text of an unclosed heading", () => {
+    expect(scanPage(`<script type="application/ld+json">{oops</script><h1>Open`)).toMatchObject({ brokenSchema: 1, h1: ["Open"] });
+  });
+  it("stays fast on hostile pages", () => {
+    const started = performance.now();
+    for (const piece of ["<h1>", "<a href=\"", "<script>", "<!--", "<", "<a x=' ", "9", "</a", "<title>", "<img alt=", "<template>", "<template></template>"]) scanPage(piece.repeat(Math.floor(1_000_000 / piece.length)));
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+  it("decodes entities and leaves unknown ones", () => expect(decodeEntities("&#3585;&#x0E01;&nbsp;&bogus;&#9999999;")).toBe("กก &bogus;&#9999999;"));
+});
+
+describe("robots", () => {
+  const robots = parseRobots("User-agent: a\nUser-agent: b\nDisallow: /private # note\nAllow: /private/ok\n\nUser-agent: *\nDisallow: /*.pdf$\nDisallow:\nbroken line\nSitemap: https://x/s.xml");
+  it("follows the named group, the longest rule and the wildcard group", () => {
+    expect([isAllowed(robots, "B", "/private/x"), isAllowed(robots, "a", "/private/ok"), isAllowed(robots, "a", "/f.pdf"), isAllowed(robots, "z", "/f.pdf"), isAllowed(robots, "z", "/f.pdf?x")]).toEqual([false, true, true, false, true]);
+    expect(robots.sitemaps).toEqual(["https://x/s.xml"]);
+    expect(isAllowed(parseRobots("User-agent: *\nDisallow: /a\nAllow: /a"), "x", "/a")).toBe(true);
+  });
+  it("shares one rule list between the crawlers of a group, so a hostile file cannot fill the memory", () => {
+    const agents = Array.from({ length: 15_000 }, (_, index) => `User-agent: b${String(index).replace(/\d/g, (digit) => "abcdefghij"[Number(digit)])}`);
+    const started = performance.now();
+    const big = parseRobots([...agents, ...Array.from({ length: 15_000 }, (_, index) => `Disallow: /${index}`)].join("\n"));
+    expect(big.groups.size).toBe(15_000);
+    expect(new Set([...big.groups.values()].flatMap((lists) => [...lists])).size).toBe(1);
+    expect([isAllowed(big, "bh", "/14999"), isAllowed(big, "bh", "/x")]).toEqual([false, true]);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+  it.each(["Googlebot*", "Googlebot/2.1", "GOOGLEBOT"])("reads %s as Googlebot", (name) => expect(isAllowed(parseRobots(`User-agent: *\nAllow: /\nUser-agent: ${name}\nDisallow: /`), "Googlebot", "/")).toBe(false));
+  it("adds up the groups that name the same crawler", () => {
+    const split = parseRobots("User-agent: a\nDisallow: /x\nUser-agent: a\nUser-agent: b\nDisallow: /y");
+    expect([isAllowed(split, "a", "/x"), isAllowed(split, "a", "/y"), isAllowed(split, "b", "/x"), isAllowed(split, "b", "/y")]).toEqual([false, false, true, false]);
+  });
+  it("matches Thai paths however either side spells them", () => {
+    const path = new URL("https://shop.test/สินค้า/แก้ว").pathname;
+    for (const rule of ["/สินค้า", encodeURI("/สินค้า"), encodeURI("/สินค้า").toLowerCase()]) expect(isAllowed(parseRobots(`User-agent: *\nDisallow: ${rule}`), "Googlebot", path), rule).toBe(false);
+    expect(normalizePath("/%7ea%2fb c")).toBe("/~a%2Fb%20c");
+  });
+  it.each([["/a", "/abc", true], ["/a$", "/abc", false], ["/a*c$", "/abc", true], ["/a*b*d", "/a-b-c", false], ["/*x*y", "/1x2y3", true], ["/*x*y", "/1y2", false], ["/ab*b$", "/ab", false]])("matches %s on %s: %s", (rule, path, expected) => expect(matchesPath(rule, path)).toBe(expected));
+});
+
+describe("checkStore", () => {
+  it("gives a complete shop page full marks", () => {
+    const report = page(GOOD);
+    expect(report.items.filter((item) => item.state !== "pass").map((item) => item.id)).toEqual([]);
+    expect([report.score, report.top]).toEqual([100, []]);
+  });
+  it("fails an empty page and puts the heaviest fixes first", () => {
+    const report = page("<html></html>");
+    expect(report.score).toBeLessThan(55);
+    expect(report.top).toEqual(["title", "text", "contact"]);
+    expect(state(report, "alt")).toBe("na");
+  });
+  it("puts a hidden page first", () => {
+    for (const report of [page(GOOD + '<meta name="robots" content="NOINDEX, follow">'), page(GOOD, { xRobots: "noindex" }), page(GOOD, { xRobots: "googlebot: noindex" }), page(GOOD, { robots: parseRobots("User-agent: *\nDisallow: /") })]) {
+      expect(state(report, "indexable")).toBe("fail");
+      expect(report.top[0]).toBe("indexable");
+    }
+    for (const xRobots of ["googlebot: nofollow, noindex", "otherbot: nofollow, googlebot: none", "otherbot: nofollow\nnoindex", "max-snippet: 20, noindex"]) expect(state(page(GOOD, { xRobots }), "indexable"), xRobots).toBe("fail");
+    for (const xRobots of ["otherbot: noindex", "otherbot: nofollow, noindex", "googlebot-news: noindex", "googlebot: nofollow, otherbot: noindex", "max-image-preview: none"]) expect(state(page(GOOD, { xRobots }), "indexable"), xRobots).toBe("pass");
+  });
+  it("reads the date after which Google drops the page", () => {
+    const rule = (date: string) => `unavailable_after: ${date}`;
+    for (const date of ["2020-08-25", "25 Jun 2010 15:00:00 PST", "Friday, 25-Aug-2017 15:00:00 PST"]) {
+      expect(state(page(`${GOOD}<meta name="robots" content="${rule(date)}, nofollow">`), "indexable"), date).toBe("fail");
+      for (const xRobots of [rule(date), `googlebot: ${rule(date)}`]) expect(state(page(GOOD, { xRobots }), "indexable"), xRobots).toBe("fail");
+      expect(state(page(GOOD, { xRobots: `otherbot: ${rule(date)}` }), "indexable"), date).toBe("pass");
+    }
+    for (const date of ["2999-01-01", "someday"]) expect(state(page(GOOD, { xRobots: rule(date) }), "indexable"), date).toBe("pass");
+  });
+  it("skips everything in nested templates", () => {
+    expect(state(page(`<template><template>a</template><meta name="robots" content="noindex"></template>${GOOD}`), "indexable")).toBe("pass");
+    expect(scanPage("<template><template></template><h1>a</h1>").h1).toEqual([]);
+    expect(scanPage("<h1>a<template>x<!-- <template> --><script>'<template>'</script><h1>no</h1></template>b</h1><h1>c</h1></template>").h1).toEqual(["ab", "c"]);
+  });
+  it("tells a visitor counter from Tag Manager and ads tags", () => {
+    const analytics = (script: string) => state(page(script), "analytics");
+    expect(analytics('<script src="https://www.googletagmanager.com/gtm.js?id=GTM-1"></script>')).toBe("na");
+    expect(analytics('<script src="https://www.googletagmanager.com/gtag/js?id=AW-1"></script><script>gtag("config","AW-1")</script>')).toBe("warn");
+    for (const script of ['<script src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>', "<script>gtag('config', 'G-1')</script>"]) expect(analytics(script), script).toBe("pass");
+  });
+  it("stays fast on a hostile robots tag and says in the copied report when only a part was read", () => {
+    const started = performance.now();
+    page(`<meta name="robots" content="${" ".repeat(19_000)}x">`.repeat(90));
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(formatStoreReport(page(GOOD, { truncated: true }))).toContain("2 MB แรก");
+  });
+  it("names the AI services that are shut out", () => {
+    expect(page(GOOD, { robots: parseRobots("User-agent: OAI-SearchBot\nDisallow: /") }).items.find((item) => item.id === "ai-access")).toMatchObject({ state: "warn", detail: "ปิดกั้นอยู่: ChatGPT" });
+  });
+  it("judges the middle cases as warnings", () => {
+    const report = page(`<title>ร้าน</title><meta name="description" content="สั้น"><script type="application/ld+json">{"@type":"WebSite"}</script><script src="https://www.googletagmanager.com/gtm.js"></script><meta property="og:image" content="b"><img alt=""><img alt="b"><img alt="c"><img><p>${"ก".repeat(300)}</p><a href="mailto:a@b.c">เมล</a>`, { ms: 2000, sitemap: "missing" });
+    for (const id of ["title", "description", "schema", "share", "alt", "text", "contact", "speed", "sitemap", "price", "reviews", "policy", "answers"]) expect(state(report, id), id).toBe("warn");
+    expect(state(report, "pixel")).toBe("na");
+    expect(state(page(`<title>${"ก".repeat(80)}</title><script type="application/ld+json">{</script>`, { ms: 5000, sitemap: "unknown", robots: null, truncated: true }), "speed")).toBe("fail");
+    expect(state(page("", { truncated: true }), "speed")).toBe("warn");
+  });
+  it("only counts chat links that lead to a chat", () => {
+    expect(state(page('<a href="https://notline.me/x">x</a>'), "contact")).toBe("fail");
+    expect(state(page('<a href="https://lin.ee/x">x</a>'), "contact")).toBe("pass");
+  });
+  it("looks at the link's own address, not at its parameters", () => {
+    const contact = (href: string) => state(page(`<a href="${href}">x</a>`), "contact");
+    for (const href of ["https://other.test/?next=https://line.me/R/ti/p/@x", "tel:", "https://line.me/", "https://social-plugins.line.me/lineit/share?url=x", "http://["]) expect(contact(href), href).toBe("fail");
+    for (const href of ["tel:+66812345678", "tel:1112", "//line.me/R/ti/p/@x", "https://WA.me/66812345678", "https://m.me/shop"]) expect(contact(href), href).toBe("pass");
+  });
+  it("counts only what can be pressed as a buy button", () => {
+    const action = (html: string) => state(page(html), "action");
+    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', '<a href="/buy" aria-disabled="true">ซื้อเลย</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>']) expect(action(html), html).toBe("fail");
+    for (const html of ['<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
+  });
+  it("still reads the button and price at the end of a very long page", () => {
+    const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);
+    expect([state(report, "action"), state(report, "price")]).toEqual(["pass", "pass"]);
+  });
+  it("reads Thai shop habits: 1,990.- prices, cart icons and buy-back menus", () => {
+    expect(state(page("<p>1,990.-</p>"), "price")).toBe("pass");
+    for (const label of ["0 ตะกร้าสินค้า", "รับซื้อนาฬิกา"]) expect(state(page(`<a href="/x">${label}</a>`), "action"), label).toBe("fail");
+    expect(state(page('<a href="/x">ใส่ตะกร้า</a>'), "action")).toBe("pass");
+    expect(state(page('<meta name="viewport" content="initial-scale=1,user-scalable=yes">'), "mobile")).toBe("pass");
+    expect(state(page('<meta name="viewport" content="initial-scale=1.0">'), "mobile")).toBe("pass");
+    for (const content of ["width=1024", "initial-scale=1.5"]) expect(state(page(`<meta name="viewport" content="${content}">`), "mobile"), content).toBe("fail");
+  });
+  it("needs a figure before it says the price is there", () => {
+    const offer = (fields: string) => state(page(`<script type="application/ld+json">{"@type":"Product","offers":{"@type":"Offer"${fields}}}</script>`), "price");
+    expect([offer(""), offer(',"price":""'), offer(',"price":null')]).toEqual(["warn", "warn", "warn"]);
+    expect([offer(',"price":390'), offer(',"lowPrice":"390.00"'), offer(',"priceSpecification":[{"price":"390"}]')]).toEqual(["pass", "pass", "pass"]);
+  });
+  it("leaves items that do not count out of the score", () => {
+    expect(groupScore([])).toBeNull();
+    expect([storeVerdict(90), storeVerdict(60), storeVerdict(10)].every(Boolean)).toBe(true);
+  });
+  it("writes a report that says the sample is not a real shop", () => {
+    const text = formatStoreReport(sampleReport(), true);
+    expect(text).toContain("ไม่ใช่ร้านจริง");
+    expect(text).toContain("แก้ก่อน");
+    expect(formatStoreReport(page(GOOD))).not.toContain("แก้ก่อน");
+  });
+});
+
+describe("rateLimit", () => {
+  it("allows the first few, then waits for the window, and forgets old visitors", () => {
+    const allow = rateLimit({ max: 2, windowMs: 100, maxKeys: 2 });
+    expect([allow("a", 0), allow("a", 1), allow("a", 2), allow("a", 101)]).toEqual([true, true, false, true]);
+    expect([allow("b", 101), allow("c", 102), allow("d", 500)]).toEqual([true, true, true]);
+  });
+  it("keeps counting recent visitors when the memory is full", () => {
+    const allow = rateLimit({ max: 1, windowMs: 100, maxKeys: 2 });
+    expect([allow("old", 0), allow("busy", 1), allow("new", 2), allow("busy", 3), allow("old", 4)]).toEqual([true, true, true, false, true]);
+  });
+});
+
+describe("POST /api/store-check", () => {
+  it("answers in Thai for bad input, refused targets and too many tries", async () => {
+    vi.resetModules();
+    const { POST } = await import("@/app/api/store-check/route");
+    const send = (body: string, ip = "1.1.1.1") => POST(new Request("http://x/api/store-check", { method: "POST", body, headers: { "x-forwarded-for": `${ip}, 9.9.9.9` } }));
+    expect((await send("{")).status).toBe(400);
+    expect((await send("null")).status).toBe(400);
+    const refused = await send('{"url":"http://127.0.0.1/"}');
+    expect([refused.status, (await refused.json()).error]).toEqual([422, expect.stringContaining("เปิดเว็บนี้ไม่ได้")]);
+    for (let index = 0; index < 7; index += 1) await send("{");
+    expect((await send("{")).status).toBe(429);
+    expect((await send("{", "2.2.2.2")).status).toBe(400);
+  });
+});

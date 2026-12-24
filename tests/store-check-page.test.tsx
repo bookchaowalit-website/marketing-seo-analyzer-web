@@ -1,0 +1,69 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import StoreCheck from "@/app/store-check/page";
+import { sampleReport } from "@/lib/store-sample";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root;
+let host: HTMLDivElement;
+const button = (text: string) => [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === text)!;
+const press = (el: Element) => act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+const submit = () => act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+function type(value: string) {
+  const input = host.querySelector("input")!;
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!;
+  act(() => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root.render(<StoreCheck />));
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+
+describe("store check page", () => {
+  it("shows the sample, marked as one, and moves focus to the result", async () => {
+    await press(button("ดูตัวอย่างผลตรวจ"));
+    expect(host.textContent).toContain("ร้านตัวอย่าง");
+    expect(host.querySelectorAll(".sc-top li")).toHaveLength(3);
+    expect(document.activeElement?.id).toBe("score-heading");
+  });
+  it("asks for a link before calling the server", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    await submit();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("ใส่ลิงก์ร้านก่อน");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("sends the link and shows the result, or the reason there is none", async () => {
+    const answers = [{ report: { ...sampleReport(), top: [], truncated: true } }, { error: "เปิดเว็บนี้ไม่ได้" }, {}];
+    const fetcher = vi.fn(async () => ({ json: async () => answers.shift() }));
+    vi.stubGlobal("fetch", fetcher);
+    type("myshop.com");
+    await submit();
+    expect(fetcher).toHaveBeenCalledWith("/api/store-check", expect.objectContaining({ body: '{"url":"myshop.com"}' }));
+    expect(host.textContent).toContain("ไม่พบเรื่องที่ต้องแก้");
+    expect(host.querySelector(".sc-result .ds-pill")?.textContent).not.toBe("ร้านตัวอย่าง");
+    await submit();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("เปิดเว็บนี้ไม่ได้");
+    expect(host.querySelector(".sc-result")).toBeNull();
+    await submit();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("ตรวจไม่สำเร็จ");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    await submit();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("เชื่อมต่อไม่ได้");
+  });
+  it("copies the report, or offers it to copy by hand", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await press(button("ดูตัวอย่างผลตรวจ"));
+    await press(button("คัดลอกผลตรวจ"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("คะแนน"));
+    writeText.mockRejectedValueOnce(new Error("no"));
+    await press(button("คัดลอกแล้ว"));
+    expect(host.querySelector("textarea")?.value).toContain("คะแนน");
+  });
+});
