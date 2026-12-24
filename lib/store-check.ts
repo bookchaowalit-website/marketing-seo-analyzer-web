@@ -103,7 +103,7 @@ function withoutComments(source: string): string {
       kept.push(code.slice(from, at), " ");
       from = end < 0 ? code.length : next === "*" ? end + 2 : end;
       at = from - 1;
-    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+>".includes(before) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at)) || (before === ")" && USED_PATTERN.test(code.slice(at, at + 200)))))) quote = char;
+    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || ("(,=:[!&|?{};+>".includes(before) && !/\+\+\s*$/.test(code.slice(Math.max(0, at - 12), at))) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at)) || (before === ")" && USED_PATTERN.test(code.slice(at, at + 200)))))) quote = char;
     else if (char === "}" && templates.at(-1) === 0) {
       templates.pop();
       quote = "`";
@@ -217,7 +217,7 @@ export function checkStore(page: PageInput): StoreReport {
   const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
-    return fitsPhone(content) || /[$+(){}?'"`]/.test(content) || Number(/(?:^|[\s,;])width\s*=\s*(\d+)/i.exec(content)?.[1]) <= 500;
+    return fitsPhone(content) || /[$+(){}?'"`]/.test(content) || /(?:^|[\s,;])width\s*=\s*0*(?:[1-9]\d?|[1-4]\d\d|500)(?![\d.])/i.test(content);
   });
   add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", fitsPhone(viewport) ? ["pass", "ตั้งค่าแล้ว"] : maybePhone ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
