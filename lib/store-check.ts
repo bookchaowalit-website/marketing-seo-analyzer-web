@@ -34,7 +34,7 @@ const JOIN_FREE = /สมัคร(?:รับข่าวสาร|รับจ
 const JOB = /สมัครงาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))/g;
 const WAGE = /เงินเดือน|รายได้|ค่าแรง|ค่าจ้าง/;
 // An amount right after one of these words is a gift or a discount, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
-const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*(?:[฿$€£¥]|THB|USD)?\s*\d[\d,.]*\s*(?:บาท|[฿$€£¥]|THB|USD|ดอลลาร์)?/gi;
+const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*(?:[฿$€£¥]|THB|USD)?\s*\d[\d,.]*\s*(?:บาท|ดอลลาร์|(?:[฿$€£¥]|THB|USD)(?!\s*\d))?/gi;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.

@@ -333,7 +333,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     const details = name === "summary" && box?.name === name ? boxes.at(-2) : undefined;
     const unfolded = details?.folds === true;
     if (details) details.folds = false; // only the first <summary> shows, or none when that one is hidden
-    if (hidden && !empty && box?.name === name && box.hides === 0) {
+    if (hidden && opened && box.hides === 0) {
       box.hides = 1;
       box.folds = name === "details" && display !== "none" && !("hidden" in attributes);
       hiding += 1;
