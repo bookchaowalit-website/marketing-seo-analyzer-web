@@ -147,7 +147,10 @@ export function checkStore(page: PageInput): StoreReport {
   };
   const shopLink = links.find((link) => /^\s*shop\s*$/i.test(link.text) && opensPage(link.href))?.text;
   const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text)) ?? shopLink?.trim();
-  const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => !GUIDE.test(scripts.slice(Math.max(0, index - 80), index).split(/(?<!\\)["'`]|[<>\n]/).pop() ?? "")); // not "how to add to cart"
+  const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
+    const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
+    return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button
+  });
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
@@ -166,8 +169,8 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = viewport ? [] : (scan.code.match(/<meta\s[^>]{0,500}/gi) ?? []).map((tag) => `${tag.replaceAll("\\", "")}>`);
-  const maybePhone = scanPage(tags.join("")).metas.some((tag) => {
+  const tags = viewport ? [] : (scan.code.match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const maybePhone = tags.flatMap((tag) => scanPage(`${tag.replaceAll("\\", "")}>`).metas).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
     return fitsPhone(content) || !/^[\w\s=.,;-]*$/.test(content) || Number(/(?:^|[\s,;])width\s*=\s*(\d+)/i.exec(content)?.[1]) <= 500;
