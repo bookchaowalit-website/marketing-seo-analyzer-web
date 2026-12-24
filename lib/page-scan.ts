@@ -73,7 +73,8 @@ export function scanPage(html: string): PageScan {
   // Open boxes, outermost first. A disabled <fieldset> switches off the buttons inside it, except those in its first
   // <legend> child; each box remembers what it added to `blocking`, to take it back when it or a box around it ends.
   const boxes: { name: string; adds: number; hasLegend: boolean }[] = [];
-  const openBoxes = new Map<string, number>();
+  const places = new Map<string, number[]>(); // where in `boxes` each name is open, so no end tag searches the list
+  const lastPlace = (name: string) => places.get(name)?.at(-1) ?? -1;
   let blocking = 0;
   const openBox = (name: string, disabled: boolean) => {
     const parent = boxes.at(-1);
@@ -83,15 +84,19 @@ export function scanPage(html: string): PageScan {
       adds = -parent.adds;
     }
     blocking += adds;
+    if (!places.has(name)) places.set(name, []);
+    places.get(name)?.push(boxes.length);
     boxes.push({ name, adds, hasLegend: false });
-    openBoxes.set(name, (openBoxes.get(name) ?? 0) + 1);
   };
   const closeBox = (name: string) => {
-    if (!openBoxes.get(name)) return; // so a stray end tag never searches the whole list
-    for (let box = boxes.pop(); box; box = boxes.pop()) {
+    const place = lastPlace(name);
+    // As in a browser, an end tag does not reach out of a table cell, and these three do not end a fieldset.
+    const cell = /^t/.test(name) ? -1 : Math.max(lastPlace("td"), lastPlace("th"));
+    const fieldset = /^(form|span|label)$/.test(name) ? lastPlace("fieldset") : -1;
+    if (place < 0 || place < cell || place < fieldset) return;
+    for (const box of boxes.splice(place)) {
       blocking -= box.adds;
-      openBoxes.set(box.name, (openBoxes.get(box.name) ?? 1) - 1);
-      if (box.name === name) return;
+      places.get(box.name)?.pop();
     }
   };
   // Text of the open heading, link or button; one of each can be open at a time.
