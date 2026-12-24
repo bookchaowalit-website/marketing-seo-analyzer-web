@@ -23,6 +23,7 @@ const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", 
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
 /** Elements that can hold a fieldset or come between it and its legend, and that have an end tag; also a site's own elements, such as <shop-options>. */
 const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|[a-z]+-.*)$/;
+const TABLE_PART = /^(thead|tbody|tfoot|tr|td|th)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
 const STYLING = /^(b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -85,7 +86,7 @@ export function scanPage(html: string): PageScan {
     }
   };
   const openBox = (name: string, disabled: boolean) => {
-    if (/^t/.test(name) && name !== "table") {
+    if (TABLE_PART.test(name)) {
       if (lastPlace("table") < 0) return; // a cell outside a table is ignored
       const above = name === "tr" ? ["table", "thead", "tbody", "tfoot"] : /^t[dh]$/.test(name) ? ["table", "thead", "tbody", "tfoot", "tr"] : ["table"];
       endFrom(Math.max(...above.map(lastPlace)) + 1); // a new cell or row ends the one before it
@@ -105,7 +106,7 @@ export function scanPage(html: string): PageScan {
   const closeBox = (name: string) => {
     const place = lastPlace(name);
     // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and the others here do not end a fieldset.
-    const cell = name === "table" ? -1 : /^t/.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
+    const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
     const fieldset = /^(span|label|legend|[a-z]+-.*)$/.test(name) ? lastPlace("fieldset") : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < fieldset || place < list) return;
