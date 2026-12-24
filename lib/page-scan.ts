@@ -22,7 +22,7 @@ export type PageScan = {
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
 /** Elements that can hold a fieldset or come between it and its legend, and that have an end tag. */
-const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|tbody|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|center)$/;
+const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|tbody|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
 const MAX_LABEL = 2000;
@@ -91,12 +91,13 @@ export function scanPage(html: string): PageScan {
   };
   const closeBox = (name: string) => {
     const place = lastPlace(name);
-    // As in a browser, an end tag does not reach out of a table cell, </li> not out of an inner list, and the others here do not end a fieldset.
-    const cell = /^t/.test(name) ? -1 : Math.max(lastPlace("td"), lastPlace("th"));
+    // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and the others here do not end a fieldset.
+    const cell = name === "table" ? -1 : /^t/.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
     const fieldset = /^(span|label|legend)$/.test(name) ? lastPlace("fieldset") : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < fieldset || place < list) return;
     if (name === "form") {
+      while (/^(li|dd|dt)$/.test(boxes.at(-1)?.name ?? "")) places.get(boxes.pop()?.name ?? "")?.pop(); // these need no end tag
       boxes[place].name = ""; // </form> ends the form alone; what was opened inside it stays open
       places.get(name)?.pop();
     } else {
