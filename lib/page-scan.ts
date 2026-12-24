@@ -293,7 +293,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     if (attributes.id === "__next" || attributes.id === "__nuxt") scan.appBox = true;
-    const displays = [...(attributes.style ?? "").matchAll(/(?:^|;)\s*display\s*:\s*([\w-]+)(\s*!\s*important)?/gi)];
+    const displays = [...(attributes.style ?? "").replace(/\/\*[^*]{0,200}\*\//g, " ").matchAll(/(?:^|;)\s*display\s*:\s*([\w-]+)(\s*!\s*important)?/gi)];
     const display = (displays.findLast((rule) => rule[2]) ?? displays.at(-1))?.[1].toLowerCase(); // the last one counts
     const hidden = display === "none" || ("hidden" in attributes && display === undefined); // kept for later, such as for a search
     if (name === "button") closeBox(name); // a button holds no other button
@@ -306,7 +306,8 @@ export function scanPage(html: string, xhtml = false): PageScan {
       box.hides = 1;
       hiding += 1;
     }
-    if (!raw && !hidden && hiding === 0 && (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
+    // A hidden <body> does not count as hidden: a script that has not run yet will show it, or nobody could use the page.
+    if ((!raw || name === "svg") && !hidden && hiding === 0 && (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {

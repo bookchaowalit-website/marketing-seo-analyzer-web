@@ -140,12 +140,12 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  // A menu entry "Shop" counts when it opens another page.
+  // A menu entry "Shop" counts when it opens another page; its label for screen readers may repeat it.
   const opensPage = (href: string) => {
     const to = URL.canParse(href, url) ? new URL(href, url) : url;
     return /^https?:$/.test(to.protocol) && (to.host !== url.host || to.pathname + to.search !== path);
   };
-  const shopLink = links.find((link) => /^\s*shop\s*$/i.test(link.text) && opensPage(link.href))?.text;
+  const shopLink = links.find((link) => /^\s*shop(?:\s+shop)?\s*$/i.test(link.text) && opensPage(link.href))?.text;
   const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text)) ?? shopLink?.trim();
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"

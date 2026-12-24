@@ -318,6 +318,7 @@ describe("what real shops do", () => {
   it("does not take joining a members' club or the staff for buying", () => {
     for (const text of ["สมัครสมาชิก", "สมัครงาน", "สมัครใหม่", "เข้าสู่ระบบ / สมัครสมาชิก"]) expect(state(page(`<a href="/x">${text}</a>`), "action"), text).toBe("fail");
     for (const text of ["สมัครเรียน", "ช้อปเลย", "ช็อปเลย", "Shop", "สมัครสมาชิกและสั่งซื้อ"]) expect(state(page(`<a href="/x"> ${text} </a>`), "action"), text).toBe("pass");
+    expect(state(page('<a href="/x" aria-label="Shop">Shop</a>'), "action")).toBe("pass");
     for (const html of ['<a href="/x">Shopping bag</a>', '<a href="/p">Shop</a>', '<a href="#shop">Shop</a>', '<a href="javascript:;">Shop</a>', "<button>Shop</button>"]) expect(state(page(html), "action"), html).toBe("fail");
   });
   it("does not take a cart to look over for customer reviews", () => {
@@ -339,8 +340,9 @@ describe("what real shops do", () => {
     expect(state(page(`${full}<div hidden><p>x</div><p class="skeleton"></p>`), "action")).toBe("warn");
     expect(state(page(`${full}<div style="--panel-display: none"><p class="skeleton"></p></div>`), "action")).toBe("warn");
     expect(state(page(`<script>var t = ["How to", "Add to cart"]</script>`), "action")).toBe("warn");
+    for (const html of ['<svg class="skeleton"></svg>', '<svg aria-busy="true"/>', '<body style="display:none"><p class="skeleton"></p></body>']) expect(state(page(full + html), "action"), html).toBe("warn");
     for (const gone of ['<div style="display:none;display:block"><i class="skeleton"></i></div>', "<form hidden></form>", "<b hidden>x</b>", "<div hidden><form hidden></form></div>", "<form hidden><b hidden></form></b>"]) expect(state(page(`${full}${gone}<div class="skeleton"></div>`), "action"), gone).toBe("warn");
-    for (const rest of ["", '<div hidden class="skeleton"></div>', '<div class="skeleton" style="display: none"></div>', '<section hidden><div><p class="skeleton"></p></div></section>', '<div style="display:none"><b><i aria-busy="true"></i></b></div>',
+    for (const rest of ["", '<div style="display: /* later */ none"><p class="skeleton"></p></div>', '<div hidden class="skeleton"></div>', '<div class="skeleton" style="display: none"></div>', '<section hidden><div><p class="skeleton"></p></div></section>', '<div style="display:none"><b><i aria-busy="true"></i></b></div>',
       '<script type="application/json">{"q":"วิธีสั่งซื้อ: โทรเข้าร้าน","r":"วิธีเพิ่มสินค้าลงในตะกร้า","s":"How to add to cart","t":"How to \\"Add to cart\\""}</script>', '<script type="text/x-template" class="product-skeleton"><b></b></script>', `<script>const guide = 'How to "Add to cart"';</script>`]) {
       expect([state(page(full + rest), "action"), state(page(full + rest), "contact")], rest).toEqual(["fail", "fail"]);
     }
