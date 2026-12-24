@@ -270,7 +270,7 @@ export function scanPage(html: string): PageScan {
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     if (name === "button") closeBox(name); // a button holds no other button
-    if (name === "input") closeBox("select"); // nor a list of choices a field
+    if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "svg") reopen();
     else if (!RAW.has(name) || name === "xmp") openBox(name, "disabled" in attributes);

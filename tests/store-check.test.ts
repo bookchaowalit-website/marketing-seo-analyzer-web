@@ -153,7 +153,6 @@ describe("checkStore", () => {
       `<fieldset disabled><a><b>SKU</a><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><div><b>สี</div><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><p><strong>สี<xmp>x</xmp><legend>${buy}</legend></fieldset>`,
-      `<fieldset disabled><select><option>S<textarea></textarea></fieldset>${buy}`, // checked in Chromium 149: only an <input> ends the list
       `<fieldset disabled><legend><dialog open></legend>${buy}</dialog></legend></fieldset>`, // checked in Chromium 149: neither <dialog> nor <search> holds back </legend>, as a <div> does
       `<fieldset disabled><legend><search></legend>${buy}</search></legend></fieldset>`,
       `<div><fieldset disabled><select></div>${buy}`,
@@ -188,6 +187,7 @@ describe("checkStore", () => {
       `<table><tr><td><b><td><fieldset disabled><legend>${buy}</legend></table>`,
       `<fieldset disabled><li><li>x</li><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><a><abbr>SKU</a><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><select><option>S<textarea></textarea></fieldset>${buy}`,
       `<fieldset disabled><select><option>S<input><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><select><option>S<select><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math data-icon/><legend>${buy}</legend></fieldset>`,
