@@ -261,8 +261,10 @@ export function scanPage(html: string): PageScan {
       closeBox(name);
       continue;
     }
+    // Only an <svg> can end with "/>", and not when the "/" belongs to a bare value; <script/> and <xmp/> stay open.
+    const empty = name === "svg" && html[end - 1] === "/" && !/=\s*[^\s"'][^\s"']*$/.test(html.slice(Math.max(start, end - 200), end));
     if (templates > 0) {
-      if (!RAW.has(name)) continue;
+      if (!RAW.has(name) || empty) continue;
       const stop = rawEnd(lower, name, at); // a script's text may look like tags
       if (stop < 0) break;
       at = stop;
@@ -290,7 +292,7 @@ export function scanPage(html: string): PageScan {
       const href = disabled ? "" : decodeEntities(attributes.href ?? "").trim();
       open[name] = { parts: attributes["aria-label"] ? [`${decodeEntities(attributes["aria-label"])} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
-    if (!RAW.has(name) || html[end - 1] === "/") continue;
+    if (!RAW.has(name) || empty) continue;
     const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
     if (name === "xmp") addText(content, true);
