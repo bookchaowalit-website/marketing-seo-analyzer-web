@@ -16,6 +16,8 @@ export type PageScan = {
   /** The structured data holds a price with a figure, not just an offer without one. */
   schemaPrice: boolean;
   scripts: string;
+  /** The page has the empty box that Next.js or Nuxt fills in the browser. */
+  drawnLater: boolean;
   text: string;
 };
 
@@ -96,7 +98,7 @@ function hasPrice(node: unknown, depth = 0): boolean {
 /** `xhtml`: the page was sent as XHTML, where "/>" ends any tag. */
 export function scanPage(html: string, xhtml = false): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", text: "" };
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", drawnLater: false, text: "" };
   const types = new Set<string>();
   const scripts: string[] = [];
   const text: string[] = [];
@@ -281,6 +283,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
+    if (attributes.id === "__next" || attributes.id === "__nuxt") scan.drawnLater = true;
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
