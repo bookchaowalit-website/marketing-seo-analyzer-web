@@ -60,7 +60,7 @@ export default function StoreCheck() {
       <main id="main" tabIndex={-1} className="ds-main">
         <div className="ds-head">
           <div>
-            <h1>ร้านออนไลน์ของคุณ ควรแก้อะไรก่อน</h1>
+            <h1><span>ร้านออนไลน์ของคุณ</span> <span>ควรแก้อะไรก่อน</span></h1>
             <p>ใส่ลิงก์หน้าแรกหรือหน้าสินค้า แล้วดูคะแนนพร้อมวิธีแก้เป็นภาษาคน</p>
           </div>
         </div>

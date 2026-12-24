@@ -68,6 +68,15 @@ export function scanPage(html: string): PageScan {
   const scripts: string[] = [];
   const text: string[] = [];
   let templates = 0; // open <template>s: what is inside is not on the page
+  // Open <fieldset>s. A disabled one switches off the buttons inside it, except those in its first <legend>.
+  const fieldsets: { disabled: boolean; legend: "none" | "open" | "done" }[] = [];
+  let blocking = 0; // how many of them switch off a button at this point
+  const setLegend = (from: "none" | "open", to: "open" | "done") => {
+    const current = fieldsets.at(-1);
+    if (current?.legend !== from) return;
+    current.legend = to;
+    if (current.disabled) blocking += to === "open" ? -1 : 1;
+  };
   // Text of the open heading, link or button; one of each can be open at a time.
   const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};
   const close = (name: string) => {
@@ -117,7 +126,13 @@ export function scanPage(html: string): PageScan {
     if (BLOCK.test(name)) addText(" ");
     if (name === "template") templates = Math.max(0, templates + (closing ? -1 : 1));
     if (closing) {
-      if (templates === 0) close(name);
+      if (templates > 0) continue;
+      close(name);
+      if (name === "legend") setLegend("open", "done");
+      if (name === "fieldset") {
+        const ended = fieldsets.pop();
+        if (ended?.disabled && ended.legend !== "open") blocking -= 1;
+      }
       continue;
     }
     if (templates > 0) {
@@ -128,8 +143,12 @@ export function scanPage(html: string): PageScan {
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
-    const disabled = (name !== "a" && "disabled" in attributes) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    if (name === "meta") scan.metas.push(attributes);
+    const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
+    if (name === "fieldset") {
+      fieldsets.push({ disabled: "disabled" in attributes, legend: "none" });
+      if ("disabled" in attributes) blocking += 1;
+    } else if (name === "legend") setLegend("none", "open");
+    else if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
       scan.images.total += 1;

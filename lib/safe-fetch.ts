@@ -127,13 +127,20 @@ async function readCapped(response: IncomingMessage, maxBytes: number): Promise<
 
 const CHARSET = /charset\s{0,20}=\s{0,20}["']?\s{0,20}([\w-]+)/i;
 
-/** The page's own declaration, read by the page scanner so that scripts, comments and quoted text cannot pass for one. */
+const isEncoding = (label: string) => {
+  try {
+    return Boolean(new TextDecoder(label));
+  } catch {
+    return false;
+  }
+};
+
+/** The page's own declaration, read by the page scanner so that scripts, comments and quoted text cannot pass for one.
+ *  As in a browser, a tag's `charset` counts before its `http-equiv`, even when blank, and a tag naming no real encoding is skipped. */
 function metaCharset(start: string): string | undefined {
   for (const meta of scanPage(start).metas) {
-    const own = meta.charset?.trim();
-    if (own) return own;
-    const named = /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
-    if (named) return named;
+    const named = meta.charset !== undefined ? meta.charset.trim() : /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
+    if (named && isEncoding(named)) return named;
   }
 }
 
