@@ -307,7 +307,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     const emptyApp = /^__(next|nuxt)$/.test(attributes.id ?? "") && /^(?:\s|<!--[^>]*-->)*<\//.test(html.slice(at, at + 200));
-    const displays = [...(attributes.style ?? "").replace(/\/\*[^*]{0,200}\*\//g, " ").matchAll(/(?:^|;)\s*display\s*:\s*(none|block|contents|inherit|initial|revert(?:-layer)?|unset|list-item|(?:inline-?)?(?:block|flex|grid|table)?|table-[a-z-]+|flow-root|ruby)(?=\s*(?:;|!|$))(\s*!\s*important)?/gi)];
+    const displays = [...(attributes.style ?? "").replace(/\/\*[^*]{0,200}\*\//g, " ").matchAll(/(?:^|;)\s*display\s*:\s*(none|contents|inherit|initial|revert(?:-layer)?|unset|list-item|inline|(?:inline-)?(?:block|flex|grid|table)|table-[a-z-]+|flow-root|ruby)(?=\s*(?:;|!|$))(\s*!\s*important)?/gi)];
     const display = (displays.findLast((rule) => rule[2]) ?? displays.at(-1))?.[1].toLowerCase(); // the last one counts
     const hidden = display === "none" || (/^(dialog|details)$/.test(name) && !("open" in attributes)) || ("hidden" in attributes && display === undefined); // kept for later, such as for a search
     if (name === "button") closeBox(name); // a button holds no other button

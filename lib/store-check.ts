@@ -29,14 +29,15 @@ const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
-const JOIN_FREE = /สมัคร(?:งาน(?!สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แฟร์|เวิร์ก|อีเวนต์)|รับข่าวสาร|รับจดหมายข่าว)/g;
+const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free))/gi;
+// What stands after these words is a gift, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
+const GIFT = /รับ|ลด|คูปอง|โบนัส|เครดิต|แต้ม/;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
 const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/gi;
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
-const FOREIGN_PRICE = /[$€£¥]\s?\d|\d\s?(?:[$€£¥]|USD\b|ดอลลาร์)|\bUSD\s?\d/i;
-const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
+const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-|[$€£¥]\s?\d|\d\s?(?:[$€£¥]|USD\b|ดอลลาร์)|\bUSD\s?\d/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
 const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|testimonial/i;
 
@@ -71,6 +72,9 @@ function hasExpired(rules: string): boolean {
   return [...rules.matchAll(/unavailable_after\s*:\s*([^,]*(?:,\s*\d[^,]*)?)/gi)].some(([, date]) => Date.parse(date.trim()) < Date.now());
 }
 
+/** A pattern that is used at once, as in "if (on) /x/.test(y)": after ")" a "/" may also divide. */
+const USED_PATTERN = /^\/(?:\[(?:\\.|[^\]\\\n])+\]|\\.|[^/\\[\n])+\/[a-z]*\s*\.\s*(?:test|exec)\b/;
+
 /** Leaves out the comments of a script, in one pass. Quoted text and patterns stay as they are. */
 function withoutComments(source: string): string {
   const code = source.replace(/\r\n?/g, "\n");
@@ -99,7 +103,7 @@ function withoutComments(source: string): string {
       kept.push(code.slice(from, at), " ");
       from = end < 0 ? code.length : next === "*" ? end + 2 : end;
       at = from - 1;
-    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+>".includes(before) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at))))) quote = char;
+    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+>".includes(before) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at)) || (before === ")" && USED_PATTERN.test(code.slice(at, at + 200)))))) quote = char;
     else if (char === "}" && templates.at(-1) === 0) {
       templates.pop();
       quote = "`";
@@ -185,7 +189,7 @@ export function checkStore(page: PageInput): StoreReport {
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
   const labels = [...scan.buttons, ...links.map((link) => link.text)].filter((text) => text.length <= 60 && !GUIDE.test(text)).map((text) => text.replace(JOIN_FREE, ""));
-  const action = labels.find((text) => BUY.test(PRICE.test(text) || FOREIGN_PRICE.test(text) ? text : text.replace(JOIN_CLUB, "")));
+  const action = labels.find((text) => BUY.test(PRICE.test(text.split(GIFT)[0]) ? text : text.replace(JOIN_CLUB, "")));
   const club = labels.find((text) => text.search(JOIN_CLUB) >= 0 && !/ฟรี|\bfree\b/i.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
