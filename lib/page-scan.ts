@@ -23,6 +23,8 @@ const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", 
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
 /** Elements that can hold a fieldset or come between it and its legend, and that have an end tag. */
 const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|tbody|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center)$/;
+/** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
+const STYLING = /^(b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
 const MAX_LABEL = 2000;
@@ -78,6 +80,7 @@ export function scanPage(html: string): PageScan {
   let blocking = 0;
   const openBox = (name: string, disabled: boolean) => {
     if (/^t/.test(name) && name !== "table" && lastPlace("table") < 0) return; // a cell outside a table is ignored
+    if (name === "form" && lastPlace("form") >= 0) return; // so is a form inside a form
     const parent = boxes.at(-1);
     let adds = name === "fieldset" && disabled ? 1 : 0;
     if (name === "legend" && parent?.name === "fieldset" && !parent.hasLegend) {
@@ -96,8 +99,9 @@ export function scanPage(html: string): PageScan {
     const fieldset = /^(span|label|legend)$/.test(name) ? lastPlace("fieldset") : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < fieldset || place < list) return;
-    if (name === "form") {
-      boxes[place].name = ""; // </form> ends the form alone; what was opened inside it stays open
+    if (name === "form") while (/^(li|dd|dt)$/.test(boxes.at(-1)?.name ?? "")) places.get(boxes.pop()?.name ?? "")?.pop(); // these need no end tag
+    if (name === "form" || STYLING.test(name)) {
+      boxes[place].name = "";
       places.get(name)?.pop();
     } else {
       for (const box of boxes.splice(place)) {
@@ -170,7 +174,7 @@ export function scanPage(html: string): PageScan {
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    if (BOX.test(name)) openBox(name, "disabled" in attributes);
+    if (BOX.test(name) || STYLING.test(name)) openBox(name, "disabled" in attributes);
     else if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
