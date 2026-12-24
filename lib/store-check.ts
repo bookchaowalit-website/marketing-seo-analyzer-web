@@ -31,7 +31,7 @@ const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
 const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free))/gi;
 // What stands after these words is a gift, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
-const GIFT = /(?<!สำห)รับ|ลด(?!น้ำหนัก)|คูปอง|โบนัส|เครดิต|แต้ม/;
+const GIFT = /(?<!สำห)รับ|ลด(?!น้ำหนัก)|คูปอง|โบนัส|(?<!บัตร)เครดิต|แต้ม/;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
@@ -98,7 +98,7 @@ function withoutComments(source: string): string {
       continue;
     }
     const next = code[at + 1];
-    if (char === "/" && (next === "*" || next === "/")) {
+    if ((char === "/" && (next === "*" || next === "/")) || (char === "<" && code.startsWith("<!--", at))) {
       const end = code.indexOf(next === "*" ? "*/" : "\n", at + 2);
       kept.push(code.slice(from, at), " ");
       from = end < 0 ? code.length : next === "*" ? end + 2 : end;

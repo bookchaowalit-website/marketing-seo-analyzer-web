@@ -67,6 +67,15 @@ export function decodeEntities(text: string): string {
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const tidy = (text: string) => oneLine(decodeEntities(text));
 
+const DISPLAY = /(?:^|;)\s*display\s*:\s*(none|contents|inherit|initial|revert(?:-layer)?|unset|list-item|inline|(?:inline-)?(?:block|flex|grid|table)|table-[a-z-]+|flow-root|ruby)\s*(!\s*important)?\s*(?=;|$)/gi;
+const VISIBILITY = /(?:^|;)\s*visibility\s*:\s*(visible|hidden|collapse|inherit|initial|unset)\s*(!\s*important)?\s*(?=;|$)/gi;
+
+/** What a style attribute sets: the last valid value, or the last one marked important. Text inside quotes and brackets sets nothing. */
+function styleValue(style: string | undefined, rule: RegExp): string | undefined {
+  const found = [...(style ?? "").replace(/\/\*[^*]{0,200}\*\//g, " ").replace(/"[^"]*"|'[^']*'/g, "x").replace(/\([^()]*\)/g, "x").matchAll(rule)];
+  return (found.findLast((match) => match[2]) ?? found.at(-1))?.[1].toLowerCase();
+}
+
 /** Index of the tag's closing ">", skipping any inside quoted attribute values; -1 when the page ends first. */
 function tagEnd(html: string, from: number): number {
   let quote = "";
@@ -307,8 +316,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     const emptyApp = /^__(next|nuxt)$/.test(attributes.id ?? "") && /^(?:\s|<!--[^>]*-->)*<\//.test(html.slice(at, at + 200));
-    const displays = [...(attributes.style ?? "").replace(/\/\*[^*]{0,200}\*\//g, " ").matchAll(/(?:^|;)\s*display\s*:\s*(none|contents|inherit|initial|revert(?:-layer)?|unset|list-item|inline|(?:inline-)?(?:block|flex|grid|table)|table-[a-z-]+|flow-root|ruby)(?=\s*(?:;|!|$))(\s*!\s*important)?/gi)];
-    const display = (displays.findLast((rule) => rule[2]) ?? displays.at(-1))?.[1].toLowerCase(); // the last one counts
+    const display = styleValue(attributes.style, DISPLAY);
     const hidden = display === "none" || (/^(dialog|details)$/.test(name) && !("open" in attributes)) || ("hidden" in attributes && display === undefined); // kept for later, such as for a search
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
@@ -317,9 +325,9 @@ export function scanPage(html: string, xhtml = false): PageScan {
     else if (!formula && !empty && (!raw || name === "xmp")) openBox(name, "disabled" in attributes);
     const box = boxes.at(-1);
     // A part inside may show itself again, so each box takes this from the one around it.
-    const visibility = [...(attributes.style ?? "").matchAll(/(?:^|;)\s*visibility\s*:\s*(visible|hidden|collapse)\s*(?=;|!|$)/gi)].at(-1)?.[1].toLowerCase();
+    const visibility = styleValue(attributes.style, VISIBILITY);
     const opened = !empty && box?.name === name && box.unseen === undefined;
-    const unseen = visibility ? visibility !== "visible" : (opened ? boxes.at(-2) : box)?.unseen === true;
+    const unseen = visibility && !/^(inherit|unset)$/.test(visibility) ? /^(hidden|collapse)$/.test(visibility) : (opened ? boxes.at(-2) : box)?.unseen === true;
     if (opened) box.unseen = unseen;
     const details = name === "summary" && box?.name === name ? boxes.at(-2) : undefined;
     const unfolded = details?.folds === true;
