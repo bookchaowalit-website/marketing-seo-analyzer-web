@@ -16,6 +16,14 @@ export type PageScan = {
   /** The structured data holds a price with a figure, not just an offer without one. */
   schemaPrice: boolean;
   scripts: string;
+  /** The scripts the browser runs, without the data and templates kept in script tags. */
+  code: string;
+  /** JSON kept in script tags, which scripts often draw the page from. */
+  data: string;
+  /** Grey boxes that hold the place of something still to load, or the empty box that Next.js or Nuxt draws the page in. */
+  loading: boolean;
+  /** Some text says "review", other than a label such as "Review cart", which is a step of paying. */
+  saysReview: boolean;
   text: string;
 };
 
@@ -59,6 +67,15 @@ export function decodeEntities(text: string): string {
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const tidy = (text: string) => oneLine(decodeEntities(text));
 
+const DISPLAY = /(?:^|;)\s*display\s*:\s*(none|contents|inherit|initial|revert(?:-layer)?|unset|list-item|inline|(?:inline-)?(?:block|flex|grid|table)|table-[a-z-]+|flow-root|ruby|(?:block|inline)\s+(?:flow|flow-root|flex|grid|table))\s*(!\s*important)?\s*(?=;|$)/gi;
+const VISIBILITY = /(?:^|;)\s*visibility\s*:\s*(visible|hidden|collapse|inherit|initial|unset)\s*(!\s*important)?\s*(?=;|$)/gi;
+
+/** What a style attribute sets: the last valid value, or the last one marked important. Text inside quotes and brackets sets nothing. */
+function styleValue(style: string | undefined, rule: RegExp): string | undefined {
+  const found = [...decodeEntities(style ?? "").replace(/\/\*[\s\S]*?(?:\*\/|$)|"[^"]*"|'[^']*'/g, (part) => (part.startsWith("/") ? " " : "x")).replace(/\([^()]*\)/g, "x").matchAll(rule)];
+  return (found.findLast((match) => match[2]) ?? found.at(-1))?.[1].toLowerCase();
+}
+
 /** Index of the tag's closing ">", skipping any inside quoted attribute values; -1 when the page ends first. */
 function tagEnd(html: string, from: number): number {
   let quote = "";
@@ -96,14 +113,16 @@ function hasPrice(node: unknown, depth = 0): boolean {
 /** `xhtml`: the page was sent as XHTML, where "/>" ends any tag. */
 export function scanPage(html: string, xhtml = false): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", text: "" };
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", data: "", loading: false, saysReview: false, text: "" };
   const types = new Set<string>();
   const scripts: string[] = [];
+  const code: string[] = [];
+  const data: string[] = [];
   const text: string[] = [];
   let templates = 0; // open <template>s: what is inside is not on the page
   // Open boxes, outermost first. A disabled <fieldset> switches off the buttons inside it, except those in its first
   // <legend> child; each box remembers what it added to `blocking`, to take it back when it or a box around it ends.
-  const boxes: { name: string; adds: number; hasLegend: boolean; ended?: string[] }[] = [];
+  const boxes: { name: string; adds: number; hides: number; folds?: boolean; unseen?: boolean; hasLegend: boolean; ended?: string[] }[] = [];
   let ended: string[] = []; // styling to open again; what waited outside a cell is kept with the cell
   const places = new Map<string, number[]>(); // where in `boxes` each name was opened, so no end tag searches the list
   const lastPlace = (name: string) => {
@@ -114,11 +133,13 @@ export function scanPage(html: string, xhtml = false): PageScan {
   const strong: number[] = []; // where the boxes are that hold back a weak end tag
   const edges: number[] = []; // where the boxes are that no end tag reaches out of
   let blocking = 0;
+  let hiding = 0; // open boxes that are not on the screen
   const endFrom = (place: number, forGood = -1) => {
     const styles: string[] = [];
     let cell: string[] | undefined;
     for (const [index, box] of boxes.splice(place).entries()) {
       blocking -= box.adds;
+      hiding -= box.hides;
       if (!cell && STYLING.test(box.name) && place + index !== forGood) styles.push(box.name);
       cell ??= box.ended;
     }
@@ -139,7 +160,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     places.get(name)?.push(boxes.length);
     if (STRONG.test(name)) strong.push(boxes.length);
     if (EDGE.test(name)) edges.push(boxes.length);
-    boxes.push({ name, adds, hasLegend: false, ended: APART.test(name) ? ended.splice(0) : undefined });
+    boxes.push({ unseen: boxes.at(-1)?.unseen, name, adds, hides: 0, hasLegend: false, ended: APART.test(name) ? ended.splice(0) : undefined });
   };
   /** Opens the ended styling again, before text or a tag that goes inside it. */
   const reopen = () => {
@@ -154,7 +175,8 @@ export function scanPage(html: string, xhtml = false): PageScan {
       const box = boxes[at];
       if (box.name === "" || STYLING.test(box.name)) continue;
       blocking -= box.adds;
-      Object.assign(box, { name: "", adds: 0 });
+      hiding -= box.hides;
+      Object.assign(box, { name: "", adds: 0, hides: 0 });
     }
   };
   const openBox = (name: string, disabled: boolean) => {
@@ -202,7 +224,8 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (STYLING.test(name) && place > (strong.at(-1) ?? -1)) {
       endFrom(place, place);
     } else if (name === "form" || STYLING.test(name)) {
-      boxes[place].name = "";
+      hiding -= boxes[place].hides;
+      Object.assign(boxes[place], { name: "", hides: 0 });
       if (name === "form") strong.splice(strong.lastIndexOf(place), 1);
       else endPlain(place + 1);
     } else {
@@ -223,10 +246,18 @@ export function scanPage(html: string, xhtml = false): PageScan {
     else if (name === "button") scan.buttons.push(value);
     else scan[name].push(value);
   };
+  // One heading, paragraph or button at a time: tags may split a word, and "Review" may stand above "Cart was easy to use".
+  let line: string[] = [];
+  const endLine = () => {
+    const words = line.join("");
+    line = [];
+    if (/\breviews?\b/i.test(words) && !(words.length < 200 && /^\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*$/i.test(words))) scan.saysReview = true;
+  };
   const addText = (source: string, asWritten = false) => {
     if (source === "" || templates > 0) return;
     const piece = asWritten ? source : decodeEntities(source);
     text.push(piece);
+    line.push(piece);
     for (const current of Object.values(open)) {
       if (current.size >= MAX_LABEL) continue;
       const part = piece.replace(/\s+/g, " ").slice(0, MAX_LABEL - current.size);
@@ -259,7 +290,10 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (end < 0) break;
     at = end + 1;
     if (!name) continue;
-    if (BLOCK.test(name)) addText(" ");
+    if (BLOCK.test(name)) {
+      if (templates === 0) endLine();
+      addText(" ");
+    }
     const selfClosed = html[end - 1] === "/";
     const empty = xhtml && selfClosed;
     const raw = RAW.has(name) && !((xhtml || formula) && /^(xmp|noembed|noframes)$/.test(name)); // these three are plain tags outside HTML
@@ -281,11 +315,34 @@ export function scanPage(html: string, xhtml = false): PageScan {
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
+    const emptyApp = /^__(next|nuxt)$/.test(attributes.id ?? "") && /^(?:\s|<!--[^>]*-->)*<\//.test(html.slice(at, at + 200));
+    const display = styleValue(attributes.style, DISPLAY);
+    const hidden = display === "none" || (/^(dialog|details)$/.test(name) && !("open" in attributes)) || ("hidden" in attributes && display === undefined); // kept for later, such as for a search
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
+    const boxBefore = boxes.at(-1);
     if (name === "svg") reopen();
     else if (!formula && !empty && (!raw || name === "xmp")) openBox(name, "disabled" in attributes);
+    const box = boxes.at(-1);
+    // A part inside may show itself again, so each box takes this from the one around it.
+    const visibility = styleValue(attributes.style, VISIBILITY);
+    const opened = !empty && box?.name === name && box !== boxBefore;
+    const unseen = visibility && !/^(inherit|unset)$/.test(visibility) ? /^(hidden|collapse)$/.test(visibility) : box?.unseen === true;
+    if (opened) box.unseen = unseen; // boxes inside start from this
+    const details = name === "summary" && box?.name === name ? boxes.at(-2) : undefined;
+    const unfolded = details?.folds === true;
+    if (details) details.folds = false; // only the first <summary> shows, or none when that one is hidden
+    if (hidden && opened && box.hides === 0) {
+      box.hides = 1;
+      box.folds = name === "details" && display !== "none" && !("hidden" in attributes);
+      hiding += 1;
+    } else if (box && unfolded) {
+      box.hides = -1; // the one part of a closed <details> on the screen
+      hiding -= 1;
+    }
+    // A hidden <body> does not count as hidden: a script that has not run yet will show it, or nobody could use the page.
+    if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && !unseen && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -317,14 +374,21 @@ export function scanPage(html: string, xhtml = false): PageScan {
         } catch {
           scan.brokenSchema += 1;
         }
-      } else scripts.push(attributes.src ?? "", content);
+      } else {
+        scripts.push(attributes.src ?? content); // what stands inside a script with an address does not run
+        if (!("src" in attributes) && /^\s*(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script(?:1\.[0-5])?)?\s*$/i.test(attributes.type ?? "")) code.push(content);
+        else if (/json\s*$/i.test(attributes.type ?? "")) data.push(content);
+      }
     }
     if (stop < 0) break;
     at = stop;
   }
   for (const name of Object.keys(open)) close(name);
+  endLine();
   scan.schemaTypes = [...types];
   scan.scripts = scripts.join("\n");
+  scan.code = code.join("\n\f\n"); // a page break tells one script from the next
+  scan.data = data.join("\n");
   scan.text = oneLine(text.join(""));
   return scan;
 }

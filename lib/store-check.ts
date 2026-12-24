@@ -2,6 +2,7 @@
 // that was already fetched; every result comes from the HTML the server sent, never from a guess about rankings or sales.
 import { isAllowed, type Robots } from "@/lib/robots";
 import { scanPage } from "@/lib/page-scan";
+import { parseAttributes } from "@/lib/seo";
 
 export type State = "pass" | "warn" | "fail" | "na";
 export type Group = "found" | "ai" | "buy" | "measure";
@@ -20,15 +21,28 @@ export const GROUPS: { id: Group; name: string; about: string }[] = [
 
 const AI_CRAWLERS = [["OAI-SearchBot", "ChatGPT"], ["PerplexityBot", "Perplexity"], ["Claude-SearchBot", "Claude"]] as const;
 const SHOP_TYPES = /^(Product|ProductGroup|Offer|AggregateOffer|Organization|OnlineStore|OnlineBusiness|Store|LocalBusiness|Restaurant|.*Store)$/;
+/** The same chats written inside a script, for shops whose chat button is added by a widget. */
+const CHAT_IN_SCRIPT = /^https?:\/\/(?:line\.me\/(?:R\/)?(?:ti\/p\/)[@~%\w]|page\.line\.me\/[@\w]|lin\.ee\/\w|m\.me\/\w|(?:www\.)?messenger\.com\/t\/\w|wa\.me\/\d|api\.whatsapp\.com\/send\/?\?(?:[^#]*&)?phone=\d)/i;
 const CHAT_HOST = /(?:^|\.)(?:line\.me|lin\.ee|m\.me|messenger\.com|wa\.me|whatsapp\.com)$/;
 const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
-const BUY = /(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
+const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
+// Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
+const JOIN_FREE = /สมัคร(?:รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free)(?!\s*(?:ค่า|จัดส่ง|ส่ง)))/gi;
+/** A job, unless the button names a price to pay: "สมัครงาน Expo 500 บาท". */
+const JOB = /สมัครงาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))/g;
+const WAGE = /เงินเดือน|รายได้|ค่าแรง|ค่าจ้าง/;
+// An amount right after one of these words is a gift or a discount, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
+const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*(?:[฿$€£¥]|THB|USD)?\s*\d[\d,.]*\s*(?:บาท|ดอลลาร์|(?:[฿$€£¥]|THB|USD)(?!\s*\d))?/gi;
+// A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
+const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
+// "สั่งซื้อ" alone is too often part of a guide.
+const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/gi;
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
-const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
+const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-|[$€£¥]\s?\d|\d\s?(?:[$€£¥]|USD\b|ดอลลาร์)|\bUSD\s?\d/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
-const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|\breviews?\b|testimonial/i;
+const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|testimonial/i;
 
 const clip = (text: string, size = 90) => (text.length > size ? `${text.slice(0, size)}…` : text);
 // "max-image-preview: none" is about pictures, not about hiding the page.
@@ -53,12 +67,58 @@ function opensChat(href: string, base: URL): boolean {
   if (/^tel:/i.test(href)) return href.replace(/\D/g, "").length >= 3;
   if (!URL.canParse(href, base)) return false;
   const link = new URL(href, base);
-  return CHAT_HOST.test(link.hostname) && link.pathname !== "/" && !SHARE_PATH.test(link.pathname);
+  return CHAT_HOST.test(link.hostname) && !/^(?:access|social-plugins)\.line\.me$/.test(link.hostname) && link.pathname !== "/" && !SHARE_PATH.test(link.pathname);
 }
 
 /** "unavailable_after: <date>" hides the page from Google once the date has passed; a date nobody can read hides nothing. */
 function hasExpired(rules: string): boolean {
   return [...rules.matchAll(/unavailable_after\s*:\s*([^,]*(?:,\s*\d[^,]*)?)/gi)].some(([, date]) => Date.parse(date.trim()) < Date.now());
+}
+
+/** One that never ends stays, since it may only be text. */
+const withoutHtmlComments = (html: string) => html.split("<!--").map((part, index) => (index > 0 && part.includes("-->") ? part.slice(part.indexOf("-->") + 3) : part)).join(" ");
+
+/** A pattern that is used at once, as in "if (on) /x/.test(y)": after ")" a "/" may also divide. */
+const USED_PATTERN = /^\/(?:\[(?:\\.|[^\]\\\n])+\]|\\.|[^/\\[\n])+\/[a-z]*\s*\.\s*(?:test|exec)\b/;
+
+/** Leaves out the comments of a script, in one pass. Quoted text and patterns stay as they are. */
+function withoutComments(source: string): string {
+  const code = source.replace(/\r\n?/g, "\n");
+  const kept: string[] = [];
+  let quote = ""; // what ends the text or the /pattern/ we are in
+  let inSet = false; // in the [set] of a pattern, where "/" does not end it
+  let before = ""; // the last sign that is not a space
+  const templates: number[] = []; // open "{" inside each `${...}` we are in
+  let from = 0;
+  for (let at = 0; at < code.length; at += 1) {
+    const char = code[at];
+    if (quote) {
+      if (char === "\\") at += 1;
+      else if (quote === "`" && char === "$" && code[at + 1] === "{") {
+        templates.push(0);
+        [quote, before] = ["", "{"];
+        at += 1;
+      }
+      else if (char === "\n" ? quote !== "`" : char === quote && !inSet) [quote, inSet, before] = ["", false, char];
+      else if (quote === "/") inSet = char === "[" || (inSet && char !== "]");
+      continue;
+    }
+    const next = code[at + 1];
+    if ((char === "/" && (next === "*" || next === "/")) || (char === "<" && code.startsWith("<!--", at))) {
+      const end = code.indexOf(next === "*" ? "*/" : "\n", at + 2);
+      kept.push(code.slice(from, at), " ");
+      from = end < 0 ? code.length : next === "*" ? end + 2 : end;
+      at = from - 1;
+    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || ("(,=:[!&|?{};+>".includes(before) && !/\+\+\s*$/.test(code.slice(Math.max(0, at - 12), at))) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at)) || (before === ")" && USED_PATTERN.test(code.slice(at, at + 200)))))) quote = char;
+    else if (char === "}" && templates.at(-1) === 0) {
+      templates.pop();
+      quote = "`";
+    } else if (char.trim()) {
+      before = char;
+      if (templates.length > 0 && (char === "{" || char === "}")) templates[templates.length - 1] += char === "{" ? 1 : -1;
+    }
+  }
+  return kept.join("") + code.slice(from);
 }
 
 export function groupScore(items: Item[]): number | null {
@@ -115,8 +175,9 @@ export function checkStore(page: PageInput): StoreReport {
     "บอตหลายตัวไม่เปิดสคริปต์ จึงเห็นเฉพาะข้อความที่ส่งมากับหน้าแรก", "ใส่ชื่อสินค้า ราคา และคำอธิบายเป็นตัวหนังสือในหน้า หรือให้ผู้ทำเว็บส่งเนื้อหามาจากเซิร์ฟเวอร์");
 
   const shopTypes = scan.schemaTypes.filter((type) => SHOP_TYPES.test(type));
+  const broken = scan.brokenSchema ? ` และอีก ${scan.brokenSchema} ชุดเขียนผิดรูปแบบ จึงอ่านไม่ได้` : "";
   add("ai", "schema", 5, "ป้ายข้อมูลร้านและสินค้า",
-    shopTypes.length ? ["pass", `พบ ${shopTypes.slice(0, 4).join(", ")}`] : scan.schemaTypes.length ? ["warn", `มีแต่ ${clip(scan.schemaTypes.slice(0, 4).join(", "))} ยังไม่มีข้อมูลร้านหรือสินค้า`] : ["fail", scan.brokenSchema ? "มีแต่เขียนผิดรูปแบบ จึงอ่านไม่ได้" : "ไม่พบ"],
+    shopTypes.length ? [broken ? "warn" : "pass", `พบ ${shopTypes.slice(0, 4).join(", ")}${broken}`] : scan.schemaTypes.length ? ["warn", `มีแต่ ${clip(scan.schemaTypes.slice(0, 4).join(", "))} ยังไม่มีข้อมูลร้านหรือสินค้า${broken}`] : ["fail", scan.brokenSchema ? "มีแต่เขียนผิดรูปแบบ จึงอ่านไม่ได้" : "ไม่พบ"],
     "บอกเครื่องตรง ๆ ว่าอะไรคือราคา สต็อก และชื่อร้าน ทำให้ Google แสดงราคาในผลค้นหาได้", "เพิ่ม structured data แบบ Product ในหน้าสินค้า และ Organization หรือ LocalBusiness ในหน้าแรก");
 
   const questions = scan.h2.filter((heading) => /[?？]|ไหม|อย่างไร|ยังไง|เท่าไ|คำถามที่พบบ่อย|\bfaq\b/i.test(heading)).length;
@@ -124,20 +185,32 @@ export function checkStore(page: PageInput): StoreReport {
     "คำตอบสั้นและตรงคำถาม ทั้งคนและ AI หยิบไปใช้ได้ง่าย", "เพิ่มคำถามจริงจากแชท 3–5 ข้อ เช่น ส่งกี่วัน เปลี่ยนไซซ์ได้ไหม พร้อมคำตอบสั้น ๆ");
 
   const links = scan.anchors.filter((anchor) => anchor.href !== ""); // without an address there is nothing to press
+  const code = scan.code.split("\f").map(withoutComments); // one script at a time
+  const scripts = `${code.join("\n")}\n${scan.data}`.replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
+  const drawnLater = scan.loading; // what is missing from the HTML may still be on the screen
+  const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
   const chat = links.some((link) => opensChat(link.href, url));
+  // Whole addresses: a share link may carry a chat address inside. An address in a script does not prove there is a button.
+  const chatInScript = (scripts.match(/(?<![^"'`\s(])https?:\/\/[^\s"'`<>]+/gi) ?? []).some((link) => CHAT_IN_SCRIPT.test(link) && opensChat(link, url));
   const contact = links.some((link) => /^mailto:[^?]*@/i.test(link.href) || /ติดต่อ|contact/i.test(link.text));
-  add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
+  add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text) && !GUIDE.test(text));
-  add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
+  const labels = [...scan.buttons, ...links.map((link) => link.text)].filter((text) => text.length <= 60 && !GUIDE.test(text)).map((text) => (PRICE.test(text) && !WAGE.test(text) ? text : text.replace(JOB, "")).replace(JOIN_FREE, ""));
+  const action = labels.find((text) => BUY.test(PRICE.test(text.replace(GIFT, " ")) ? text : text.replace(JOIN_CLUB, "")));
+  const club = labels.find((text) => text.search(JOIN_CLUB) >= 0);
+  const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
+    const before = scripts.slice(Math.max(0, index - 120), index).replace(/<\/?(?:strong|b|em|i|u|span|mark|small)\b[^<>]*>/gi, "").replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
+    return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button
+  });
+  add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : club ? ["warn", `พบแต่ “${club.trim()}” ถ้าเป็นการสมัครแบบเสียเงิน ข้ามข้อนี้ได้ ถ้าไม่ใช่ ควรมีปุ่มซื้อหรือจอง`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
-  const price = PRICE.test(scan.text) || scan.schemaPrice;
-  add("buy", "price", 4, "เห็นราคา", price ? ["pass", "พบราคาในหน้า"] : ["warn", "ไม่พบราคาในหน้านี้"],
+  const price = PRICE.test(scan.text.replace(GIFT, " ")) || scan.schemaPrice;
+  add("buy", "price", 4, "เห็นราคา", price ? ["pass", "พบราคาในหน้า"] : ["warn", drawnLater ? later : "ไม่พบราคาในหน้านี้"],
     "ไม่เห็นราคา หลายคนจะไปเทียบร้านอื่นก่อน", "ใส่ราคา หรืออย่างน้อย “เริ่มต้น … บาท” (ถ้าหน้านี้ไม่ใช่หน้าขาย ให้ลองตรวจลิงก์หน้าสินค้าแทน)");
 
-  const review = REVIEW.test(scan.text) || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
+  const review = REVIEW.test(scan.text) || scan.saysReview || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
   add("buy", "reviews", 4, "มีรีวิวจากลูกค้า", review ? ["pass", "พบส่วนที่พูดถึงรีวิว"] : ["warn", "ไม่พบรีวิวในหน้านี้"],
     "คนที่ยังไม่รู้จักร้าน เชื่อคำของลูกค้าคนอื่นมากกว่าคำโฆษณา", "วางรีวิวจริง 2–3 ข้อความใกล้ปุ่มซื้อ (ใช้รีวิวจริงที่ลูกค้าอนุญาตเท่านั้น)");
 
@@ -146,7 +219,15 @@ export function checkStore(page: PageInput): StoreReport {
     "ตอบข้อกังวลก่อนจ่ายเงิน: กี่วันถึง เสียหายทำยังไง", "ใส่ระยะเวลาส่งและเงื่อนไขคืนของสั้น ๆ พร้อมลิงก์ไปหน้านโยบาย");
 
   const viewport = meta("viewport");
-  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", /width\s*=\s*device-width/i.test(viewport) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(viewport)?.[1]) === 1 ? ["pass", "ตั้งค่าแล้ว"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
+  const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
+  // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
+  const tags = fitsPhone(viewport) ? [] : (code.map((script) => withoutHtmlComments(script.replaceAll("\\", ""))).join("\n").match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}>/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
+    if (tag.name?.toLowerCase() !== "viewport") return false;
+    const content = tag.content ?? "";
+    return fitsPhone(content) || /\$\{|["'`]\s*\+|\+\s*["'`]/.test(content) || /(?:^|[\s,;])width\s*=\s*(?:[2-4]\d\d|500)(?![\d.])/i.test(content);
+  });
+  add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", fitsPhone(viewport) ? ["pass", "ตั้งค่าแล้ว"] : maybePhone ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
 
   const tagManager = /googletagmanager\.com\/gtm|\bGTM-\w/i.test(scan.scripts);
@@ -160,7 +241,7 @@ export function checkStore(page: PageInput): StoreReport {
     "ไม่มีตัวเลข ก็ไม่รู้ว่าอะไรได้ผล", "ติดตั้ง Google Analytics 4 แล้วตั้งให้นับการซื้อหรือการกดทัก");
 
   const pixels = [/connect\.facebook\.net|\bfbq\s*\(/i.test(scan.scripts) && "Meta", /analytics\.tiktok\.com|\bttq\./i.test(scan.scripts) && "TikTok", /\bAW-\d/.test(scan.scripts) && "Google Ads"].filter(Boolean);
-  add("measure", "pixel", 3, "ตัววัดผลโฆษณา", pixels.length ? ["pass", `พบ ${pixels.join(", ")}`] : tagManager ? ["na", "ใช้ Tag Manager จึงมองจากภายนอกไม่เห็น"] : ["warn", "ไม่พบของ Meta, TikTok หรือ Google Ads"],
+  add("measure", "pixel", 3, "ตัววัดผลโฆษณา", pixels.length ? ["pass", `พบ ${pixels.join(", ")}`] : tagManager ? ["na", "ใช้ Tag Manager จึงมองจากภายนอกไม่เห็น"] : ["warn", "ไม่พบของ Meta, TikTok หรือ Google Ads (อาจโหลดทีหลัง)"],
     "ถ้ายิงโฆษณา ตัวนี้บอกว่าเงินก้อนไหนขายได้จริง", "ถ้ายิงโฆษณาอยู่ ให้ติดตั้ง Pixel ของช่องทางนั้น ถ้าไม่ได้ยิง ข้ามข้อนี้ได้");
 
   const card = [meta("og:title") && "ชื่อ", meta("og:image") && "รูป"].filter(Boolean);
