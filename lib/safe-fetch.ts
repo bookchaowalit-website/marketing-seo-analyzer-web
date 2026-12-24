@@ -127,11 +127,12 @@ async function readCapped(response: IncomingMessage, maxBytes: number): Promise<
 
 const CHARSET = /charset\s{0,20}=\s{0,20}["']?\s{0,20}([\w-]+)/i;
 
-const isEncoding = (label: string) => {
+/** The standard name of an encoding, which has many ("ucs-2" is utf-16le); undefined when there is no such encoding. */
+const encodingOf = (label: string) => {
   try {
-    return Boolean(new TextDecoder(label));
+    return new TextDecoder(label).encoding;
   } catch {
-    return false;
+    return undefined;
   }
 };
 
@@ -140,7 +141,8 @@ const isEncoding = (label: string) => {
 function metaCharset(start: string): string | undefined {
   for (const meta of scanPage(start).metas) {
     const named = meta.charset !== undefined ? meta.charset.trim() : /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
-    if (named && isEncoding(named)) return /^utf-?16/i.test(named) ? "utf-8" : named; // a tag that could be read is not in UTF-16
+    const encoding = named && encodingOf(named);
+    if (encoding) return encoding.startsWith("utf-16") ? "utf-8" : encoding; // a tag that could be read is not in UTF-16
   }
 }
 

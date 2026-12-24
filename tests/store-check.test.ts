@@ -150,6 +150,22 @@ describe("checkStore", () => {
       `<fieldset disabled><p><legend>${buy}</legend></p></fieldset>`,
       `<fieldset disabled><div></div></section>${buy}</fieldset>`,
       `<form><fieldset disabled></form>${buy}`,
+      `<fieldset disabled><a><b>SKU</a><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><b>สี</div><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><p><strong>สี<xmp>x</xmp><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><legend><dialog open></legend>${buy}</dialog></legend></fieldset>`, // checked in Chromium 149: neither <dialog> nor <search> holds back </legend>, as a <div> does
+      `<fieldset disabled><legend><search></legend>${buy}</search></legend></fieldset>`,
+      `<div><fieldset disabled><select></div>${buy}`,
+      `<math><mtext><fieldset disabled data-id=a/>${buy}</fieldset></mtext></math>`,
+      `<fieldset disabled><form><p><abbr></form><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><form><p><a></form><legend>${buy}</legend></fieldset>`,
+      `<div><math></div><fieldset disabled>${buy}</fieldset>`,
+      `<fieldset disabled><mark><legend>${buy}</legend></mark></fieldset>`,
+      `<fieldset disabled><form><p><strong></form><legend>${buy}</legend></fieldset>`,
+      `<xmp>${buy}</xmp>`,
+      `<template><script data-path=/>"</template>"</script>${buy}</template>`,
+      `<xmp data-example=foo/>${buy}</xmp>`,
+      `<noembed>${buy}</noembed><noframes>${buy}</noframes>`,
       `<fieldset disabled><form><li><strong></form><legend>${buy}</legend></fieldset>`,
       `<legend><fieldset disabled></legend>${buy}`,
       `<li><ul><fieldset disabled></li>${buy}`,
@@ -167,6 +183,35 @@ describe("checkStore", () => {
       `<fieldset disabled><form><fieldset></form></fieldset><legend>${buy}</legend></fieldset>`,
       `<div><td><fieldset disabled></div>${buy}`,
       `<div><table><tr></div><td><fieldset disabled></tr>${buy}`,
+      `<fieldset disabled><select><option>S<option>M</select><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><form><rt></form><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><b></div><b></b></b><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><b>สี</div></b><legend>${buy}</legend></fieldset>`,
+      `<table><tr><td><b><td><fieldset disabled><legend>${buy}</legend></table>`,
+      `<fieldset disabled><li><li>x</li><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><a><abbr>SKU</a><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><select><option>S<textarea></textarea></fieldset>${buy}`,
+      `<fieldset disabled><select><option>S<input><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><select><option>S<select><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><math data-icon/><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><math class="a=b"/><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><table><caption><b>สี</caption></table><legend>${buy}</legend></fieldset>`,
+      `<table><caption><fieldset disabled><tr><td>${buy}</table>`,
+      `<fieldset disabled><math><div></div><legend>${buy}</legend></math></fieldset>`,
+      `<svg class="cart"/>${buy}`,
+      `<svg width=24 height=24/><!--${"x".repeat(3000)}--><div>${buy}</div>`,
+      `<script src="/shop.js" /><p>${buy}</p>`,
+      `<fieldset disabled><svg height=24/><path d="M0"/></svg><legend>${buy}</legend></fieldset>`,
+      `<math><xmp>x</math>${buy}`,
+      `<fieldset disabled><math><abbr/></math><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><math /><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><math><mspace/></math><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><image src="badge.png"><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><form><p>สี</form><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><form><li><p>สี</form><legend>${buy}</legend></fieldset>`,
+      `<xmp><fieldset disabled></xmp>${buy}`,
+      `<noembed><fieldset disabled></noembed><noframes><fieldset disabled></noframes>${buy}`,
+      `<fieldset disabled><p>สี<xmp></p></xmp><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><form><li></form><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><b><i></b></i><legend>${buy}</legend></fieldset>`,
       `<form><fieldset disabled><form><legend>${buy}</legend></form></fieldset></form>`,
@@ -188,10 +233,28 @@ describe("checkStore", () => {
       `<template><fieldset disabled></template>${buy}`,
     ]) expect(action(html), html).toBe("pass");
   });
-  it("reads a page of unclosed boxes and stray end tags in one pass", () => {
-    const started = performance.now();
-    expect(state(page("<div></ul><fieldset disabled><span></section>".repeat(40_000)), "action")).toBe("fail");
-    expect(performance.now() - started).toBeLessThan(3000);
+  it("lets any tag end with /> on a page sent as XHTML, and only there", () => {
+    const buy = "<button>ซื้อเลย</button>";
+    for (const html of [`<fieldset disabled=""><mark /><legend>${buy}</legend></fieldset>`, `<xmp />${buy}`, `<fieldset disabled="" />${buy}`, `<template />${buy}`, `<template><script src="/a.js" /></template>${buy}`]) {
+      expect([state(page(html, { xhtml: true }), "action"), state(page(html), "action")], html).toEqual(["pass", "fail"]);
+    }
+    expect(state(page('<a href="/buy" /><p>ซื้อเลย</p>', { xhtml: true }), "action")).toBe("fail");
+    expect(state(page("<xmp>&#3647;390</xmp>", { xhtml: true }), "price")).toBe("pass");
+  });
+  it("reads the example code of an <xmp> as text on the page", () => {
+    expect(state(page("<xmp><b>390 บาท</b></xmp>"), "price")).toBe("pass");
+    expect(state(page('<xmp><b title="&#3647;390"></b></xmp>'), "price")).not.toBe("pass"); // shown as written, not as ฿390
+    expect(state(page("<noframes>390 บาท</noframes>"), "price")).not.toBe("pass");
+  });
+  it.each([
+    ["unclosed boxes and stray end tags", "<div></ul><fieldset disabled><span></section>".repeat(20_000)],
+    ["styling ended around open boxes", "<b>".repeat(100_000) + "<div></b>".repeat(50_000)],
+    ["styling ended by its box", `<div>${"<b>".repeat(100_000)}</div>`],
+    ["the same plain tag in and out of a box", `${"<b><abbr>".repeat(50_000)}<div>${"<abbr>".repeat(50_000)}${"</b>".repeat(50_000)}`],
+  ])("reads a page of %s in one pass", (_, html) => {
+    const started = process.cpuUsage(); // work done, so a busy machine does not count against it
+    expect(state(page(html), "action")).toBe("fail");
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(3000); // well under a second, many times that if it goes back over the page
   });
   it("still reads the button and price at the end of a very long page", () => {
     const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);

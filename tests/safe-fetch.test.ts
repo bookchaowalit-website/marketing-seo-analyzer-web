@@ -87,7 +87,7 @@ describe("safeFetch", () => {
     }
     expect(decodeBody(Buffer.from('<meta name="description" content="Use > and charset=windows-874"><meta charset="utf-8">ก'), "text/html")).toContain("ก");
     for (const type of ["text/html", "text/html; charset=tis-620"]) expect(decodeBody(Buffer.from('\ufeff<meta charset="typo"><meta charset="tis-620">กา'), type), type).toContain("กา");
-    expect(decodeBody(Buffer.from('<meta charset="utf-16">กา'), "text/html")).toContain("กา");
+    for (const name of ["utf-16", "ucs-2", "unicode", "iso-10646-ucs-2", "unicodefffe"]) expect(decodeBody(Buffer.from(`<meta charset="typo"><meta charset="${name}">กา`), "text/html"), name).toContain("กา");
     expect(decodeBody(Buffer.from("\ufeffกา", "utf16le"), "text/html")).toBe("กา");
     expect(decodeBody(Buffer.from("\ufeffกา", "utf16le").swap16(), "text/html")).toBe("กา");
     expect(decodeBody(Buffer.from("ok"), "text/html; charset=nope")).toBe("ok");
@@ -105,6 +105,12 @@ describe("runCheck", () => {
   it("scores a page with its robots and sitemap", async () => {
     const report = await check(await site({ "/": [200, "<title>x</title>"], "/robots.txt": [200, "User-agent: Googlebot\nDisallow: /", "text/plain"], "/sitemap.xml": [200, "<urlset></urlset>", "text/xml"] }));
     expect([state(report, "indexable"), state(report, "sitemap"), state(report, "ai-access")]).toEqual(["fail", "pass", "pass"]);
+  });
+
+  it("reads /> as the end of a tag only on a page sent as XHTML", async () => {
+    const html = '<fieldset disabled=""><mark /><legend><button>ซื้อเลย</button></legend></fieldset>';
+    const base = await site({ "/x": [200, html, "application/xhtml+xml; charset=utf-8"], "/h": [200, html, "text/html; charset=utf-8"] });
+    expect([state(await check(`${base}/x`), "action"), state(await check(`${base}/h`), "action")]).toEqual(["pass", "fail"]);
   });
 
   it("does not blame the shop for files it could not read", async () => {

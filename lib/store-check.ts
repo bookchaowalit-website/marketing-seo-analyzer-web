@@ -8,8 +8,8 @@ export type Group = "found" | "ai" | "buy" | "measure";
 export type Item = { id: string; group: Group; name: string; state: State; weight: number; detail: string; why: string; fix: string };
 export type StoreReport = { url: string; score: number; groups: { id: Group; name: string; score: number | null }[]; items: Item[]; top: string[]; truncated: boolean };
 
-/** `robots`: null when the file could not be read; an absent file is an empty rule set. */
-export type PageInput = { url: string; html: string; bytes: number; truncated: boolean; ms: number; xRobots: string; robots: Robots | null; sitemap: "declared" | "found" | "missing" | "unknown" };
+/** `robots`: null when the file could not be read; an absent file is an empty rule set. `xhtml`: sent as XHTML, where "/>" ends any tag. */
+export type PageInput = { url: string; html: string; xhtml?: boolean; bytes: number; truncated: boolean; ms: number; xRobots: string; robots: Robots | null; sitemap: "declared" | "found" | "missing" | "unknown" };
 
 export const GROUPS: { id: Group; name: string; about: string }[] = [
   { id: "found", name: "ค้นเจอบน Google", about: "Google เปิดหน้านี้ได้และรู้ว่าขายอะไร" },
@@ -69,7 +69,7 @@ export function groupScore(items: Item[]): number | null {
 }
 
 export function checkStore(page: PageInput): StoreReport {
-  const scan = scanPage(page.html);
+  const scan = scanPage(page.html, page.xhtml);
   const url = new URL(page.url);
   const path = url.pathname + url.search;
   const meta = (key: string) => scan.metas.find((tag) => (tag.name ?? tag.property ?? "").toLowerCase() === key)?.content?.trim() ?? "";
