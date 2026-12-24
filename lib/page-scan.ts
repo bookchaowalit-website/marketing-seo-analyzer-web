@@ -316,6 +316,9 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (hidden && !empty && box?.name === name && box.hides === 0) {
       box.hides = 1;
       hiding += 1;
+    } else if (name === "summary" && box?.name === name && boxes.at(-2)?.name === "details" && !("hidden" in attributes)) {
+      box.hides = -(boxes.at(-2)?.hides ?? 0); // the one part of a closed <details> on the screen
+      hiding += box.hides;
     }
     // A hidden <body> does not count as hidden: a script that has not run yet will show it, or nobody could use the page.
     if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
@@ -351,7 +354,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
           scan.brokenSchema += 1;
         }
       } else {
-        scripts.push(attributes.src ?? "", content);
+        scripts.push(attributes.src ?? content); // what stands inside a script with an address does not run
         if (!("src" in attributes) && /^\s*(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script)?\s*$/i.test(attributes.type ?? "")) code.push(content);
       }
     }
