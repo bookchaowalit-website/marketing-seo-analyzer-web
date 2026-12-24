@@ -28,8 +28,11 @@ const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
 const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
-// Joining the members' club, a newsletter or the staff is not buying, though "สมัครเรียน" is.
-const JOIN = /สมัคร(?:เป็น)?(?:สมาชิก|งาน|ใหม่|รับข่าวสาร)/g;
+// Joining the staff, a newsletter or a free members' club is not buying, though "สมัครเรียน" is.
+const JOIN_FREE = /สมัคร(?:งาน|รับข่าวสาร|รับจดหมายข่าว)/g;
+const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
+/** Words of a club that costs money: a price by the month or year, or one next to the membership. */
+const PAID_CLUB = /(?:บาท|฿)[^\d]{0,12}(?:\/|ต่อ|ราย)\s*(?:เดือน|ปี)|\d\s*(?:\/|ต่อ)\s*(?:เดือน|ปี)|(?:สมาชิก|ตลอดชีพ)[^\d฿]{0,30}(?:฿\s*\d|\d[\d,]{0,9}\s*(?:บาท|฿))/;
 // "สั่งซื้อ" alone is too often part of a guide.
 const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/gi;
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
@@ -89,7 +92,7 @@ function withoutComments(code: string): string {
       kept.push(code.slice(from, at), " ");
       from = end < 0 ? code.length : next === "*" ? end + 2 : end;
       at = from - 1;
-    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+".includes(before)))) quote = char;
+    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+".includes(before) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at))))) quote = char;
     else if (char.trim()) before = char;
   }
   return kept.join("") + code.slice(from);
@@ -168,8 +171,9 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const sellsMembership = /(?:บาท|฿)[^\d]{0,12}(?:\/|ต่อ|ราย)\s*(?:เดือน|ปี)|\d\s*(?:\/|ต่อ)\s*(?:เดือน|ปี)/.test(scan.text); // "199 บาทต่อเดือน"
-  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(sellsMembership || PRICE.test(text) ? text : text.replace(JOIN, "")) && !GUIDE.test(text));
+  const paidClub = PAID_CLUB.test(scan.text);
+  const invites = (text: string) => BUY.test((paidClub || PRICE.test(text) ? text : text.replace(JOIN_CLUB, "")).replace(JOIN_FREE, ""));
+  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && invites(text) && !GUIDE.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
     return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button

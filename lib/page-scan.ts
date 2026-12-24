@@ -321,6 +321,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
       box.folds = name === "details" && display !== "none" && !("hidden" in attributes);
       hiding += 1;
     } else if (name === "summary" && !hidden && box?.name === name && boxes.at(-2)?.folds) {
+      Object.assign(boxes.at(-2) ?? {}, { folds: false }); // only the first
       box.hides = -1; // the one part of a closed <details> on the screen
       hiding -= 1;
     }
@@ -359,7 +360,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
         }
       } else {
         scripts.push(attributes.src ?? content); // what stands inside a script with an address does not run
-        if (!("src" in attributes) && /^\s*(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script)?\s*$/i.test(attributes.type ?? "")) code.push(content);
+        if (!("src" in attributes) && /^\s*(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script(?:1\.[0-5])?)?\s*$/i.test(attributes.type ?? "")) code.push(content);
         else if (/json\s*$/i.test(attributes.type ?? "")) data.push(content);
       }
     }
