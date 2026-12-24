@@ -29,9 +29,9 @@ const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
-const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free))/gi;
-// What stands after these words is a gift, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
-const GIFT = /(?<!สำห)รับ|ลด(?!น้ำหนัก|เหลือ|ราคาเหลือ)|คูปอง|โบนัส|(?<!บัตร)เครดิต|แต้ม/;
+const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free)(?!\s*(?:ค่า|จัดส่ง|ส่ง)))/gi;
+// An amount right after one of these words is a gift or a discount, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
+const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม|ราคา)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*฿?\s*\d[\d,.]*\s*(?:บาท|฿)?/g;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
@@ -182,7 +182,8 @@ export function checkStore(page: PageInput): StoreReport {
     "คำตอบสั้นและตรงคำถาม ทั้งคนและ AI หยิบไปใช้ได้ง่าย", "เพิ่มคำถามจริงจากแชท 3–5 ข้อ เช่น ส่งกี่วัน เปลี่ยนไซซ์ได้ไหม พร้อมคำตอบสั้น ๆ");
 
   const links = scan.anchors.filter((anchor) => anchor.href !== ""); // without an address there is nothing to press
-  const scripts = `${withoutComments(scan.code)}\n${scan.data}`.replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
+  const code = scan.code.split("\f").map(withoutComments); // one script at a time
+  const scripts = `${code.join("\n")}\n${scan.data}`.replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
   const drawnLater = scan.loading; // what is missing from the HTML may still be on the screen
   const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
   const chat = links.some((link) => opensChat(link.href, url));
@@ -193,7 +194,7 @@ export function checkStore(page: PageInput): StoreReport {
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
   const labels = [...scan.buttons, ...links.map((link) => link.text)].filter((text) => text.length <= 60 && !GUIDE.test(text)).map((text) => text.replace(JOIN_FREE, ""));
-  const action = labels.find((text) => BUY.test(PRICE.test(text.split(GIFT)[0]) || PRICE.test(text.split("เหลือ").slice(1).join(" ")) ? text : text.replace(JOIN_CLUB, "")));
+  const action = labels.find((text) => BUY.test(PRICE.test(text.replace(GIFT, " ")) ? text : text.replace(JOIN_CLUB, "")));
   const club = labels.find((text) => text.search(JOIN_CLUB) >= 0 && !/ฟรี|\bfree\b/i.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 120), index).replace(/<\/?(?:strong|b|em|i|u|span|mark|small)\b[^<>]*>/gi, "").replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
@@ -217,7 +218,7 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = fitsPhone(viewport) ? [] : (withoutComments(scan.code).replaceAll("\\", "").split("\f").map(withoutHtmlComments).join("\n").match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}>/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const tags = fitsPhone(viewport) ? [] : (code.map((script) => withoutHtmlComments(script.replaceAll("\\", ""))).join("\n").match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}>/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
   const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
