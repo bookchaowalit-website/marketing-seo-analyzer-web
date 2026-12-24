@@ -22,16 +22,16 @@ export type PageScan = {
 /** What is inside is not read as tags; the text of an <xmp> (an old way to show code) is on the page, the others' is not. */
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe", "xmp", "noembed", "noframes"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a|xmp)$/;
-/** Elements that can hold a fieldset or come between it and its legend, and that have an end tag; also a site's own elements, such as <shop-options>. */
-const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|xmp|center|button|p|h[1-6]|[a-z]+-.*)$/;
+/** Not followed as open boxes: tags with no content, the page's own frame, and lists of choices, which hold no fieldset. */
+const NOT_BOX = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|img|input|keygen|link|meta|param|source|track|wbr|html|head|body|frameset|template|caption|colgroup|select|option|optgroup)$/;
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
 const TABLE_PART = /^(thead|tbody|tfoot|tr|td|th)$/;
 /** Their start tags end an open paragraph. */
-const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|xmp|center|p|h[1-6])$/;
-/** Their end tags do nothing while a box of another kind is open inside them. */
-const WEAK = /^(span|label|legend|[a-z]+-.*)$/;
+const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|aside|header|footer|main|nav|search|hgroup|details|dialog|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|p|h[1-6]|hr)$/;
+/** Any other box, such as <span>, <abbr> or a site's own <shop-options>, is weak: its end tag does nothing while one of these is open inside it. */
+const STRONG = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|search|hgroup|details|dialog|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|button|p|h[1-6]|object|marquee|applet)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
-const STYLING = /^(b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
+const STYLING = /^(a|nobr|b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
 const MAX_LABEL = 2000;
@@ -44,7 +44,8 @@ export function decodeEntities(text: string): string {
   });
 }
 
-const tidy = (text: string) => decodeEntities(text).replace(/\s+/g, " ").trim();
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+const tidy = (text: string) => oneLine(decodeEntities(text));
 
 /** Index of the tag's closing ">", skipping any inside quoted attribute values; -1 when the page ends first. */
 function tagEnd(html: string, from: number): number {
@@ -109,6 +110,8 @@ export function scanPage(html: string): PageScan {
     }
     if (name === "form" && lastPlace("form") >= 0) return; // so is a form inside a form
     if (CLOSES_P.test(name) && lastPlace("p") > lastPlace("button")) closeBox("p"); // a paragraph holds no other box
+    if (NOT_BOX.test(name)) return;
+    if (name === "a" || name === "nobr") closeBox(name); // a link holds no other link
     if (HEADINGS.includes(name) && HEADINGS.includes(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // nor a heading another heading
     const parent = boxes.at(-1);
     let adds = name === "fieldset" && disabled ? 1 : 0;
@@ -119,14 +122,14 @@ export function scanPage(html: string): PageScan {
     blocking += adds;
     if (!places.has(name)) places.set(name, []);
     places.get(name)?.push(boxes.length);
-    if (!WEAK.test(name) && !STYLING.test(name)) strong.push(boxes.length);
+    if (STRONG.test(name)) strong.push(boxes.length);
     boxes.push({ name, adds, hasLegend: false });
   };
   const closeBox = (name: string) => {
     const place = HEADINGS.includes(name) ? Math.max(...HEADINGS.map(lastPlace)) : lastPlace(name); // any heading's end tag ends the open one
     // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and a weak one does not end a stronger box.
     const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
-    const held = WEAK.test(name) ? strong.at(-1) ?? -1 : -1;
+    const held = !STRONG.test(name) && !STYLING.test(name) ? strong.at(-1) ?? -1 : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < held || place < list) return;
     if (name === "form") while (/^(li|dd|dt|p)$/.test(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // these need no end tag
@@ -146,14 +149,15 @@ export function scanPage(html: string): PageScan {
     const current = open[name];
     if (!current) return;
     delete open[name];
-    const value = tidy(current.parts.join("")).slice(0, 500);
+    const value = oneLine(current.parts.join("")).slice(0, 500);
     if (current.isButton) scan.buttons.push(value);
     else if (name === "a") scan.anchors.push({ href: current.href, text: value });
     else if (name === "button") scan.buttons.push(value);
     else scan[name].push(value);
   };
-  const addText = (piece: string) => {
-    if (piece === "" || templates > 0) return;
+  const addText = (source: string, asWritten = false) => {
+    if (source === "" || templates > 0) return;
+    const piece = asWritten ? source : decodeEntities(source);
     text.push(piece);
     for (const current of Object.values(open)) {
       if (current.size >= MAX_LABEL) continue;
@@ -203,7 +207,7 @@ export function scanPage(html: string): PageScan {
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     if (name === "button") closeBox(name); // a button holds no other button
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    if (BOX.test(name) || STYLING.test(name)) openBox(name, "disabled" in attributes);
+    if (!RAW.has(name) || name === "xmp") openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -218,12 +222,12 @@ export function scanPage(html: string): PageScan {
       close(name);
       if (disabled && name === "button") continue;
       const href = disabled ? "" : decodeEntities(attributes.href ?? "").trim();
-      open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
+      open[name] = { parts: attributes["aria-label"] ? [`${decodeEntities(attributes["aria-label"])} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
     if (!RAW.has(name) || html[end - 1] === "/") continue;
     const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
-    if (name === "xmp") addText(content.replaceAll("&", "&amp;")); // shown as written: "&lt;" stays "&lt;"
+    if (name === "xmp") addText(content, true);
     if (name === "title" && !scan.title) scan.title = tidy(content);
     if (name === "script") {
       if ((attributes.type ?? "").toLowerCase().includes("ld+json")) {
@@ -242,6 +246,6 @@ export function scanPage(html: string): PageScan {
   for (const name of Object.keys(open)) close(name);
   scan.schemaTypes = [...types];
   scan.scripts = scripts.join("\n");
-  scan.text = tidy(text.join(""));
+  scan.text = oneLine(text.join(""));
   return scan;
 }
