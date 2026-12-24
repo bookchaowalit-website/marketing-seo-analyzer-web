@@ -97,7 +97,6 @@ export function scanPage(html: string): PageScan {
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < fieldset || place < list) return;
     if (name === "form") {
-      while (/^(li|dd|dt)$/.test(boxes.at(-1)?.name ?? "")) places.get(boxes.pop()?.name ?? "")?.pop(); // these need no end tag
       boxes[place].name = ""; // </form> ends the form alone; what was opened inside it stays open
       places.get(name)?.pop();
     } else {
