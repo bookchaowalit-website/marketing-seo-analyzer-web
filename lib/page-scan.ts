@@ -22,14 +22,14 @@ export type PageScan = {
 /** What is inside is not read as tags; the text of an <xmp> (an old way to show code) is on the page, the others' is not. */
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe", "xmp", "noembed", "noframes"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a|xmp)$/;
-/** Not followed as open boxes: tags with no content, the page's own frame, and lists of choices, which hold no fieldset. */
-const NOT_BOX = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|img|input|keygen|link|meta|param|source|track|wbr|html|head|body|frameset|template|caption|colgroup|select|option|optgroup)$/;
+/** Not followed as open boxes: tags with no content, the page's own frame, and table parts that hold no fieldset. */
+const NOT_BOX = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr|html|head|body|frameset|template|caption|colgroup)$/;
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
 const TABLE_PART = /^(thead|tbody|tfoot|tr|td|th)$/;
 /** Their start tags end an open paragraph. */
 const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|aside|header|footer|main|nav|search|hgroup|details|dialog|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|p|h[1-6]|hr)$/;
 /** Any other box, such as <span>, <abbr> or a site's own <shop-options>, is weak: its end tag does nothing while one of these is open inside it. */
-const STRONG = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|search|hgroup|details|dialog|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|button|p|h[1-6]|object|marquee|applet)$/;
+const STRONG = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|search|hgroup|details|dialog|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|button|p|h[1-6]|object|marquee|applet|select)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
 const STYLING = /^(a|nobr|b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -112,6 +112,7 @@ export function scanPage(html: string): PageScan {
     if (CLOSES_P.test(name) && lastPlace("p") > lastPlace("button")) closeBox("p"); // a paragraph holds no other box
     if (NOT_BOX.test(name)) return;
     if (name === "a" || name === "nobr") closeBox(name); // a link holds no other link
+    if (/^opt(ion|group)$/.test(name) && boxes.at(-1)?.name === "option") endFrom(boxes.length - 1); // nor a choice another choice
     if (HEADINGS.includes(name) && HEADINGS.includes(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // nor a heading another heading
     const parent = boxes.at(-1);
     let adds = name === "fieldset" && disabled ? 1 : 0;
@@ -132,7 +133,7 @@ export function scanPage(html: string): PageScan {
     const held = !STRONG.test(name) && !STYLING.test(name) ? strong.at(-1) ?? -1 : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < held || place < list) return;
-    if (name === "form") while (/^(li|dd|dt|p)$/.test(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // these need no end tag
+    if (name === "form") while (/^(li|dd|dt|p|option|optgroup|rb|rp|rt|rtc)$/.test(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // these need no end tag
     if (name === "form" || STYLING.test(name)) {
       boxes[place].name = "";
       if (name === "form") strong.splice(strong.lastIndexOf(place), 1);
@@ -207,7 +208,8 @@ export function scanPage(html: string): PageScan {
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     if (name === "button") closeBox(name); // a button holds no other button
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    if (!RAW.has(name) || name === "xmp") openBox(name, "disabled" in attributes);
+    const empty = html[end - 1] === "/" && (name === "math" || lastPlace("math") >= 0); // only formulas can end a tag with "/>"
+    if ((!RAW.has(name) || name === "xmp") && !empty) openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
