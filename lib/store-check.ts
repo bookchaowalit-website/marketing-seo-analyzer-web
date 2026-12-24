@@ -28,11 +28,10 @@ const SHARE_PATH = /\/share\b|^\/R\/msg\b/i;
 // "รับซื้อ" (we buy) and a bare cart icon are not an invitation to buy.
 const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|ลง)ตะกร้า|หยิบใส่|จอง|ใบเสนอราคา|นัดหมาย|ปรึกษา|ทักแชท|แอดไลน์|สมัคร|add to (?:cart|bag)|buy now|shop now|order now|checkout|book now|get a quote/i;
 // A guide about buying ("วิธีสั่งซื้อ", order terms, order history) does not start a purchase.
-// Joining the staff, a newsletter or a free members' club is not buying, though "สมัครเรียน" is.
-const JOIN_FREE = /สมัคร(?:งาน|รับข่าวสาร|รับจดหมายข่าว)/g;
+// Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
+const JOIN_FREE = /สมัคร(?:งาน(?!สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แฟร์|เวิร์ก|อีเวนต์)|รับข่าวสาร|รับจดหมายข่าว)/g;
+// A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
-/** Words of a club that costs money: a price by the month or year, or one next to the membership. */
-const PAID_CLUB = /(?:บาท|฿)[^\d]{0,12}(?:\/|ต่อ|ราย)\s*(?:เดือน|ปี)|\d\s*(?:\/|ต่อ)\s*(?:เดือน|ปี)|(?:สมาชิก|ตลอดชีพ)[^\d฿]{0,30}(?:฿\s*\d|\d[\d,]{0,9}\s*(?:บาท|฿))/;
 // "สั่งซื้อ" alone is too often part of a guide.
 const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/gi;
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
@@ -79,11 +78,17 @@ function withoutComments(source: string): string {
   let quote = ""; // what ends the text or the /pattern/ we are in
   let inSet = false; // in the [set] of a pattern, where "/" does not end it
   let before = ""; // the last sign that is not a space
+  const templates: number[] = []; // open "{" inside each `${...}` we are in
   let from = 0;
   for (let at = 0; at < code.length; at += 1) {
     const char = code[at];
     if (quote) {
       if (char === "\\") at += 1;
+      else if (quote === "`" && char === "$" && code[at + 1] === "{") {
+        templates.push(0);
+        [quote, before] = ["", "{"];
+        at += 1;
+      }
       else if (char === "\n" ? quote !== "`" : char === quote && !inSet) [quote, inSet, before] = ["", false, char];
       else if (quote === "/") inSet = char === "[" || (inSet && char !== "]");
       continue;
@@ -94,8 +99,14 @@ function withoutComments(source: string): string {
       kept.push(code.slice(from, at), " ");
       from = end < 0 ? code.length : next === "*" ? end + 2 : end;
       at = from - 1;
-    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+".includes(before) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at))))) quote = char;
-    else if (char.trim()) before = char;
+    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+>".includes(before) || /\b(?:return|typeof|case|throw|else|do|in|of|void|delete)\s*$/.test(code.slice(Math.max(0, at - 12), at))))) quote = char;
+    else if (char === "}" && templates.at(-1) === 0) {
+      templates.pop();
+      quote = "`";
+    } else if (char.trim()) {
+      before = char;
+      if (templates.length > 0 && (char === "{" || char === "}")) templates[templates.length - 1] += char === "{" ? 1 : -1;
+    }
   }
   return kept.join("") + code.slice(from);
 }
@@ -173,14 +184,14 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  const paidClub = PAID_CLUB.test(scan.text);
-  const invites = (text: string) => BUY.test((PRICE.test(text) || FOREIGN_PRICE.test(text) || (paidClub && !/ฟรี|\bfree\b/i.test(text)) ? text : text.replace(JOIN_CLUB, "")).replace(JOIN_FREE, ""));
-  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && invites(text) && !GUIDE.test(text));
+  const labels = [...scan.buttons, ...links.map((link) => link.text)].filter((text) => text.length <= 60 && !GUIDE.test(text)).map((text) => text.replace(JOIN_FREE, ""));
+  const action = labels.find((text) => BUY.test(PRICE.test(text) || FOREIGN_PRICE.test(text) ? text : text.replace(JOIN_CLUB, "")));
+  const club = labels.find((text) => text.search(JOIN_CLUB) >= 0 && !/ฟรี|\bfree\b/i.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
     return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button
   });
-  add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
+  add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : club ? ["warn", `พบแต่ “${club.trim()}” ถ้าเป็นการสมัครแบบเสียเงิน ข้ามข้อนี้ได้ ถ้าไม่ใช่ ควรมีปุ่มซื้อหรือจอง`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
   const price = PRICE.test(scan.text) || scan.schemaPrice;
@@ -202,7 +213,7 @@ export function checkStore(page: PageInput): StoreReport {
   const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
-    return fitsPhone(content) || !/^[\w\s=.,;-]*$/.test(content) || Number(/(?:^|[\s,;])width\s*=\s*(\d+)/i.exec(content)?.[1]) <= 500;
+    return fitsPhone(content) || /[$+(){}?'"`]/.test(content) || Number(/(?:^|[\s,;])width\s*=\s*(\d+)/i.exec(content)?.[1]) <= 500;
   });
   add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", fitsPhone(viewport) ? ["pass", "ตั้งค่าแล้ว"] : maybePhone ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");
