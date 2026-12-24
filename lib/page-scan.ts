@@ -67,6 +67,8 @@ export function scanPage(html: string): PageScan {
   const types = new Set<string>();
   const scripts: string[] = [];
   const text: string[] = [];
+  const fieldsets: boolean[] = []; // the open ones; a disabled one switches off the buttons inside it
+  let disabledFieldsets = 0;
   let templates = 0; // open <template>s: what is inside is not on the page
   // Text of the open heading, link or button; one of each can be open at a time.
   const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};
@@ -118,6 +120,7 @@ export function scanPage(html: string): PageScan {
     if (name === "template") templates = Math.max(0, templates + (closing ? -1 : 1));
     if (closing) {
       if (templates === 0) close(name);
+      if (templates === 0 && name === "fieldset" && fieldsets.pop()) disabledFieldsets -= 1;
       continue;
     }
     if (templates > 0) {
@@ -128,8 +131,11 @@ export function scanPage(html: string): PageScan {
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
-    const disabled = (name !== "a" && "disabled" in attributes) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    if (name === "meta") scan.metas.push(attributes);
+    const disabled = (name !== "a" && ("disabled" in attributes || disabledFieldsets > 0)) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
+    if (name === "fieldset") {
+      fieldsets.push("disabled" in attributes);
+      if ("disabled" in attributes) disabledFieldsets += 1;
+    } else if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
       scan.images.total += 1;

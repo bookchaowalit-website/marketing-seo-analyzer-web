@@ -79,6 +79,7 @@ describe("safeFetch", () => {
     const thai = Buffer.from([0xa1, 0xd2]); // กา
     expect(decodeBody(thai, "text/html; charset=windows-874")).toBe("กา");
     expect(decodeBody(Buffer.concat([Buffer.from('<meta charset="tis-620">'), thai]), "text/html")).toContain("กา");
+    expect(decodeBody(Buffer.concat([Buffer.from('<meta charset = "tis-620">'), thai]), "text/html")).toContain("กา");
     expect(decodeBody(Buffer.from("ok"), "text/html; charset=nope")).toBe("ok");
   });
 });

@@ -40,13 +40,15 @@ describe("robots", () => {
     expect(isAllowed(parseRobots("User-agent: *\nDisallow: /a\nAllow: /a"), "x", "/a")).toBe(true);
   });
   it("shares one rule list between the crawlers of a group, so a hostile file cannot fill the memory", () => {
-    const agents = Array.from({ length: 15_000 }, (_, index) => `User-agent: b${index}`);
+    const agents = Array.from({ length: 15_000 }, (_, index) => `User-agent: b${String(index).replace(/\d/g, (digit) => "abcdefghij"[Number(digit)])}`);
     const started = performance.now();
     const big = parseRobots([...agents, ...Array.from({ length: 15_000 }, (_, index) => `Disallow: /${index}`)].join("\n"));
+    expect(big.groups.size).toBe(15_000);
     expect(new Set([...big.groups.values()].flatMap((lists) => [...lists])).size).toBe(1);
-    expect([isAllowed(big, "b7", "/14999"), isAllowed(big, "b7", "/x")]).toEqual([false, true]);
+    expect([isAllowed(big, "bh", "/14999"), isAllowed(big, "bh", "/x")]).toEqual([false, true]);
     expect(performance.now() - started).toBeLessThan(2000);
   });
+  it.each(["Googlebot*", "Googlebot/2.1", "GOOGLEBOT"])("reads %s as Googlebot", (name) => expect(isAllowed(parseRobots(`User-agent: *\nAllow: /\nUser-agent: ${name}\nDisallow: /`), "Googlebot", "/")).toBe(false));
   it("adds up the groups that name the same crawler", () => {
     const split = parseRobots("User-agent: a\nDisallow: /x\nUser-agent: a\nUser-agent: b\nDisallow: /y");
     expect([isAllowed(split, "a", "/x"), isAllowed(split, "a", "/y"), isAllowed(split, "b", "/x"), isAllowed(split, "b", "/y")]).toEqual([false, false, true, false]);
@@ -126,8 +128,8 @@ describe("checkStore", () => {
   });
   it("counts only what can be pressed as a buy button", () => {
     const action = (html: string) => state(page(html), "action");
-    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', '<a href="/buy" aria-disabled="true">ซื้อเลย</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>']) expect(action(html), html).toBe("fail");
-    for (const html of ['<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
+    for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', '<a href="/buy" aria-disabled="true">ซื้อเลย</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>', "<fieldset disabled><fieldset></fieldset><button>ซื้อเลย</button></fieldset>"]) expect(action(html), html).toBe("fail");
+    for (const html of ["<fieldset disabled></fieldset><button>ซื้อเลย</button>", '<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
   });
   it("still reads the button and price at the end of a very long page", () => {
     const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);

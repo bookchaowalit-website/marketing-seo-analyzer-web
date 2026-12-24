@@ -32,7 +32,8 @@ export function parseRobots(text: string): Robots {
     if (key === "user-agent") {
       if (inRules) rules = [];
       inRules = false;
-      const agent = value.toLowerCase();
+      // As Google reads it: only the name counts, so "Googlebot*" and "Googlebot/2.1" are Googlebot.
+      const agent = /^[a-z_-]+/.exec(value.toLowerCase())?.[0] ?? value;
       const named = groups.get(agent);
       if (named) named.add(rules);
       else groups.set(agent, new Set([rules]));

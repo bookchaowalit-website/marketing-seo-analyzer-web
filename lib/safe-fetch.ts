@@ -124,9 +124,11 @@ async function readCapped(response: IncomingMessage, maxBytes: number): Promise<
   return { data: Buffer.concat(chunks), truncated };
 }
 
+const CHARSET = /charset\s{0,20}=\s{0,20}["']?\s{0,20}([\w-]+)/i;
+
 /** Decodes with the charset of the header or the page's own meta tag (older Thai shops still send TIS-620). */
 export function decodeBody(data: Buffer, contentType: string): string {
-  const named = /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ?? /charset=["']?([\w-]+)/i.exec(data.subarray(0, 2048).toString("latin1"))?.[1];
+  const named = CHARSET.exec(contentType)?.[1] ?? CHARSET.exec(data.subarray(0, 2048).toString("latin1"))?.[1];
   try {
     return new TextDecoder(named ?? "utf-8").decode(data);
   } catch {
