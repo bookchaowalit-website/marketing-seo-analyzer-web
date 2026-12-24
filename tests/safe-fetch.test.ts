@@ -81,6 +81,7 @@ describe("safeFetch", () => {
     expect(decodeBody(Buffer.concat([Buffer.from('<meta charset="tis-620">'), thai]), "text/html")).toContain("กา");
     expect(decodeBody(Buffer.concat([Buffer.from('<meta charset = "tis-620">'), thai]), "text/html")).toContain("กา");
     expect(decodeBody(Buffer.from('<!-- old charset = "tis-620" --><p>charset=tis-620</p><meta charset="utf-8">ก'), "text/html")).toContain("ก");
+    expect(decodeBody(Buffer.concat([Buffer.from('<p title="<!--"><meta data-note="a > b" charset="tis-620">'), thai]), "text/html")).toContain("กา");
     expect(decodeBody(Buffer.from("ok"), "text/html; charset=nope")).toBe("ok");
   });
 });

@@ -128,8 +128,9 @@ const CHARSET = /charset\s{0,20}=\s{0,20}["']?\s{0,20}([\w-]+)/i;
 
 /** Decodes with the charset of the header or the page's own meta tag (older Thai shops still send TIS-620). */
 export function decodeBody(data: Buffer, contentType: string): string {
-  const start = data.subarray(0, 2048).toString("latin1").replace(/<!--[\s\S]*?(?:-->|$)/g, "");
-  const metas = start.match(/<meta\b[^>]*/gi) ?? [];
+  // Comments and whole tags in order, so a ">" or "<!--" inside a quoted value ends nothing.
+  const tags = data.subarray(0, 2048).toString("latin1").match(/<!--[\s\S]*?(?:-->|$)|<[a-z/](?:"[^"]*"|'[^']*'|[^>"'])*/gi) ?? [];
+  const metas = tags.filter((tag) => /^<meta\b/i.test(tag));
   const named = [contentType, ...metas].map((text) => CHARSET.exec(text)?.[1]).find(Boolean);
   try {
     return new TextDecoder(named ?? "utf-8").decode(data);
