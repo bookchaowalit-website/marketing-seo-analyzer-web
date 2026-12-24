@@ -131,6 +131,68 @@ describe("checkStore", () => {
     for (const html of ["<a>ซื้อเลย</a>", '<input type="text" value="ซื้อเลย">', '<input type="submit">', '<a href="/guide">วิธีสั่งซื้อ</a>', '<a href="/buy" aria-disabled="true">ซื้อเลย</a>', "<button disabled>ซื้อเลย</button>", '<button aria-disabled="true">ซื้อเลย</button>', '<input type="submit" value="ซื้อเลย" disabled>']) expect(action(html), html).toBe("fail");
     for (const html of ['<a href="/buy">ซื้อเลย</a>', '<a role="button">ซื้อเลย</a>', '<input type="submit" value="ซื้อเลย">', '<input type="image" alt="ซื้อเลย">']) expect(action(html), html).toBe("pass");
   });
+  it("does not count a buy button its fieldset switches off", () => {
+    const action = (html: string) => state(page(html), "action");
+    const buy = "<button>ซื้อเลย</button>";
+    for (const html of [
+      `<fieldset disabled>${buy}</fieldset>`,
+      '<fieldset disabled><input type="submit" value="ซื้อเลย"></fieldset>',
+      `<fieldset disabled><fieldset>${buy}</fieldset></fieldset>`,
+      `<fieldset disabled><fieldset></fieldset>${buy}</fieldset>`,
+      `<fieldset disabled><legend>สี</legend>${buy}</fieldset>`,
+      `<fieldset disabled><legend>สี</legend><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><fieldset><legend>${buy}</legend></fieldset></fieldset>`,
+      `<fieldset disabled><legend><fieldset disabled>${buy}</fieldset></legend></fieldset>`,
+      `<fieldset disabled><div><legend>${buy}</legend></div></fieldset>`,
+      `<fieldset disabled><shop-options><legend>${buy}</legend></shop-options></fieldset>`,
+      `<fieldset disabled><table><tr><td><td>${buy}</table></fieldset>`,
+      `<table><tr><td><fieldset disabled><theme-box>${buy}</theme-box></fieldset></table>`,
+      `<fieldset disabled><p><legend>${buy}</legend></p></fieldset>`,
+      `<fieldset disabled><div></div></section>${buy}</fieldset>`,
+      `<form><fieldset disabled></form>${buy}`,
+      `<fieldset disabled><form><li><strong></form><legend>${buy}</legend></fieldset>`,
+      `<legend><fieldset disabled></legend>${buy}`,
+      `<li><ul><fieldset disabled></li>${buy}`,
+      `<div><table><tr><td><fieldset disabled></div>${buy}`,
+    ]) expect(action(html), html).toBe("fail");
+    for (const html of [
+      `<fieldset>${buy}</fieldset>`,
+      `<fieldset disabled></fieldset>${buy}`,
+      `</fieldset><fieldset disabled><legend></fieldset>${buy}`,
+      `<fieldset disabled><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><legend><fieldset disabled></fieldset>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><legend>สี</legend></div><legend>${buy}</legend></fieldset>`,
+      `<div><fieldset disabled></div>${buy}`,
+      `<div><fieldset disabled><legend></div>${buy}`,
+      `<fieldset disabled><form><fieldset></form></fieldset><legend>${buy}</legend></fieldset>`,
+      `<div><td><fieldset disabled></div>${buy}`,
+      `<div><table><tr></div><td><fieldset disabled></tr>${buy}`,
+      `<fieldset disabled><form><li></form><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><b><i></b></i><legend>${buy}</legend></fieldset>`,
+      `<form><fieldset disabled><form><legend>${buy}</legend></form></fieldset></form>`,
+      `<fieldset disabled><shop-options><legend>สี</legend></shop-options><legend>${buy}</legend></fieldset>`,
+      `<table><tr><td><fieldset disabled><td>${buy}</table>`,
+      `<table><tr><td><fieldset disabled><tr><td>${buy}</table>`,
+      `<script>"</script-example><fieldset disabled>"</script>${buy}`,
+      `<fieldset disabled><legend><div></legend>${buy}</fieldset>`,
+      `<button><fieldset disabled></button>${buy}`,
+      `<button><fieldset disabled>${buy}`,
+      `<h2><fieldset disabled></h3>${buy}`,
+      `<fieldset disabled><h2><h3></h3><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><p>สี<div></div><legend>${buy}</legend></fieldset>`,
+      `<fieldset.cart-shop disabled>${buy}</fieldset.cart-shop>`,
+      `<ul><li><blockquote><ul></blockquote><fieldset disabled></li>${buy}`,
+      `<table><tr><td><fieldset disabled></td><td>${buy}</td></tr></table>`,
+      `<table><tr><td><div><fieldset disabled></div>${buy}</td></tr></table>`,
+      '<fieldset disabled><a href="/buy">ซื้อเลย</a></fieldset>',
+      `<template><fieldset disabled></template>${buy}`,
+    ]) expect(action(html), html).toBe("pass");
+  });
+  it("reads a page of unclosed boxes and stray end tags in one pass", () => {
+    const started = performance.now();
+    expect(state(page("<div></ul><fieldset disabled><span></section>".repeat(40_000)), "action")).toBe("fail");
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
   it("still reads the button and price at the end of a very long page", () => {
     const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);
     expect([state(report, "action"), state(report, "price")]).toEqual(["pass", "pass"]);

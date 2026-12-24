@@ -1,6 +1,7 @@
 /* Store check: Thai page on the Dashboard shell with the site's highlighter look. Only what those do not have. */
 .sc { --ds-font: var(--font-archivo), var(--font-thai), -apple-system, "Segoe UI", sans-serif; }
 .sc .ds-head h1 { font-size: clamp(32px, 6vw, 56px); line-height: 1.35; letter-spacing: 0; } /* room for Thai vowels and tone marks */
+.sc .ds-head h1 span { display: inline-block; } /* a narrow screen breaks between the two phrases, not inside one */
 .sc .ds-brand, .sc .ds-button, .sc .ds-pill, .sc .ds-stat-label { letter-spacing: 0; }
 .sc .ds-head p { line-height: 1.6; }
 .sc .ds-row-detail { line-height: 1.6; }

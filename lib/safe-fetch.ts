@@ -127,19 +127,34 @@ async function readCapped(response: IncomingMessage, maxBytes: number): Promise<
 
 const CHARSET = /charset\s{0,20}=\s{0,20}["']?\s{0,20}([\w-]+)/i;
 
-/** The page's own declaration, read by the page scanner so that scripts, comments and quoted text cannot pass for one. */
+const isEncoding = (label: string) => {
+  try {
+    return Boolean(new TextDecoder(label));
+  } catch {
+    return false;
+  }
+};
+
+/** The page's own declaration, read by the page scanner so that scripts, comments and quoted text cannot pass for one.
+ *  As in a browser, a tag's `charset` counts before its `http-equiv`, even when blank, and a tag naming no real encoding is skipped. */
 function metaCharset(start: string): string | undefined {
   for (const meta of scanPage(start).metas) {
-    const own = meta.charset?.trim();
-    if (own) return own;
-    const named = /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
-    if (named) return named;
+    const named = meta.charset !== undefined ? meta.charset.trim() : /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
+    if (named && isEncoding(named)) return /^utf-?16/i.test(named) ? "utf-8" : named; // a tag that could be read is not in UTF-16
   }
+}
+
+/** The byte order mark at the very start, which browsers trust over the header and the page. */
+function markCharset(data: Buffer): string | undefined {
+  const start = data.subarray(0, 3).toString("hex");
+  if (start === "efbbbf") return "utf-8";
+  if (start.startsWith("fffe")) return "utf-16le";
+  if (start.startsWith("feff")) return "utf-16be";
 }
 
 /** Decodes with the charset of the header or the page's own meta tag (older Thai shops still send TIS-620). */
 export function decodeBody(data: Buffer, contentType: string): string {
-  const named = CHARSET.exec(contentType)?.[1] ?? metaCharset(data.subarray(0, 2048).toString("latin1"));
+  const named = markCharset(data) ?? CHARSET.exec(contentType)?.[1] ?? metaCharset(data.subarray(0, 2048).toString("latin1"));
   try {
     return new TextDecoder(named ?? "utf-8").decode(data);
   } catch {
