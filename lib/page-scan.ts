@@ -234,11 +234,18 @@ export function scanPage(html: string, xhtml = false): PageScan {
     else if (name === "button") scan.buttons.push(value);
     else scan[name].push(value);
   };
+  // One heading, paragraph or button at a time: tags may split a word, and "Review" may stand above "Cart was easy to use".
+  let line: string[] = [];
+  const endLine = () => {
+    const words = line.join("");
+    line = [];
+    if (/\breviews?\b/i.test(words) && !(words.length < 200 && /^\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*$/i.test(words))) scan.saysReview = true;
+  };
   const addText = (source: string, asWritten = false) => {
     if (source === "" || templates > 0) return;
     const piece = asWritten ? source : decodeEntities(source);
     text.push(piece);
-    if (/\breviews?\b/i.test(piece) && !(piece.length < 100 && /^\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*$/i.test(piece))) scan.saysReview = true;
+    line.push(piece);
     for (const current of Object.values(open)) {
       if (current.size >= MAX_LABEL) continue;
       const part = piece.replace(/\s+/g, " ").slice(0, MAX_LABEL - current.size);
@@ -271,7 +278,10 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (end < 0) break;
     at = end + 1;
     if (!name) continue;
-    if (BLOCK.test(name)) addText(" ");
+    if (BLOCK.test(name)) {
+      endLine();
+      addText(" ");
+    }
     const selfClosed = html[end - 1] === "/";
     const empty = xhtml && selfClosed;
     const raw = RAW.has(name) && !((xhtml || formula) && /^(xmp|noembed|noframes)$/.test(name)); // these three are plain tags outside HTML
@@ -349,6 +359,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     at = stop;
   }
   for (const name of Object.keys(open)) close(name);
+  endLine();
   scan.schemaTypes = [...types];
   scan.scripts = scripts.join("\n");
   scan.code = code.join("\n");

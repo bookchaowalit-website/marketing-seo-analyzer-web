@@ -2,6 +2,7 @@
 // that was already fetched; every result comes from the HTML the server sent, never from a guess about rankings or sales.
 import { isAllowed, type Robots } from "@/lib/robots";
 import { scanPage } from "@/lib/page-scan";
+import { parseAttributes } from "@/lib/seo";
 
 export type State = "pass" | "warn" | "fail" | "na";
 export type Group = "found" | "ai" | "buy" | "measure";
@@ -67,24 +68,29 @@ function hasExpired(rules: string): boolean {
   return [...rules.matchAll(/unavailable_after\s*:\s*([^,]*(?:,\s*\d[^,]*)?)/gi)].some(([, date]) => Date.parse(date.trim()) < Date.now());
 }
 
-/** Leaves out the comments of a script, in one pass. Text in quotes stays as it is, and so does the "//" of an address. */
+/** Leaves out the comments of a script, in one pass. Quoted text and patterns stay as they are, and so does the "//" of an address. */
 function withoutComments(code: string): string {
   const kept: string[] = [];
-  let quote = "";
+  let quote = ""; // what ends the text or the /pattern/ we are in
+  let inSet = false; // in the [set] of a pattern, where "/" does not end it
+  let before = ""; // the last sign that is not a space
   let from = 0;
   for (let at = 0; at < code.length; at += 1) {
     const char = code[at];
     if (quote) {
       if (char === "\\") at += 1;
-      else if (char === quote || (char === "\n" && quote !== "`")) quote = "";
-    } else if (char === '"' || char === "'" || char === "`") quote = char;
-    else if (char === "/" && (code[at + 1] === "*" || (code[at + 1] === "/" && code[at - 1] !== ":"))) {
-      const block = code[at + 1] === "*";
-      const end = code.indexOf(block ? "*/" : "\n", at + 2);
-      kept.push(code.slice(from, at), " ");
-      from = end < 0 ? code.length : block ? end + 2 : end;
-      at = from - 1;
+      else if (char === "\n" ? quote !== "`" : char === quote && !inSet) [quote, inSet, before] = ["", false, char];
+      else if (quote === "/") inSet = char === "[" || (inSet && char !== "]");
+      continue;
     }
+    const next = code[at + 1];
+    if (char === "/" && (next === "*" || (next === "/" && code[at - 1] !== ":"))) {
+      const end = code.indexOf(next === "*" ? "*/" : "\n", at + 2);
+      kept.push(code.slice(from, at), " ");
+      from = end < 0 ? code.length : next === "*" ? end + 2 : end;
+      at = from - 1;
+    } else if (char === '"' || char === "'" || char === "`" || (char === "/" && (before === "" || "(,=:[!&|?{};+".includes(before)))) quote = char;
+    else if (char.trim()) before = char;
   }
   return kept.join("") + code.slice(from);
 }
@@ -185,8 +191,8 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = fitsPhone(viewport) ? [] : (withoutComments(scan.code).match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
-  const maybePhone = tags.flatMap((tag) => scanPage(`${tag.replaceAll("\\", "")}>`).metas).some((tag) => {
+  const tags = fitsPhone(viewport) ? [] : (withoutComments(scan.code).replaceAll("\\", "").match(/<meta\s(?:"[^"]{0,500}"|'[^']{0,500}'|[^>"']){0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
     return fitsPhone(content) || !/^[\w\s=.,;-]*$/.test(content) || Number(/(?:^|[\s,;])width\s*=\s*(\d+)/i.exec(content)?.[1]) <= 500;
