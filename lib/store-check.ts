@@ -135,7 +135,7 @@ export function checkStore(page: PageInput): StoreReport {
   const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
   const chat = links.some((link) => opensChat(link.href, url));
   // Whole addresses: a share link may carry a chat address inside. An address in a script does not prove there is a button.
-  const chatInScript = (scripts.match(/(?<!=)https?:\/\/[^\s"'`<>]+/gi) ?? []).some((link) => CHAT_IN_SCRIPT.test(link) && opensChat(link, url));
+  const chatInScript = (scripts.match(/(?<![^"'`\s(])https?:\/\/[^\s"'`<>]+/gi) ?? []).some((link) => CHAT_IN_SCRIPT.test(link) && opensChat(link, url));
   const contact = links.some((link) => /^mailto:[^?]*@/i.test(link.href) || /ติดต่อ|contact/i.test(link.text));
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
@@ -147,7 +147,7 @@ export function checkStore(page: PageInput): StoreReport {
   };
   const shopLink = links.find((link) => /^\s*shop\s*$/i.test(link.text) && opensPage(link.href))?.text;
   const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text)) ?? shopLink?.trim();
-  const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => !GUIDE.test(scripts.slice(Math.max(0, index - 80), index).split(/["'`<>\n]/).pop() ?? "")); // not "how to add to cart"
+  const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => !GUIDE.test(scripts.slice(Math.max(0, index - 80), index).split(/(?<!\\)["'`]|[<>\n]/).pop() ?? "")); // not "how to add to cart"
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],
     "คนที่สนใจแล้วต้องรู้ทันทีว่ากดตรงไหนต่อ", "ใส่ปุ่มหลักหนึ่งปุ่มที่บอกชัด เช่น “สั่งซื้อ” “จองคิว” หรือ “ขอใบเสนอราคา”");
 
@@ -166,7 +166,7 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = viewport ? [] : (scan.scripts.match(/<meta\s[^>]{0,500}/gi) ?? []).map((tag) => `${tag.replaceAll("\\", "")}>`);
+  const tags = viewport ? [] : (scan.code.match(/<meta\s[^>]{0,500}/gi) ?? []).map((tag) => `${tag.replaceAll("\\", "")}>`);
   const maybePhone = scanPage(tags.join("")).metas.some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";

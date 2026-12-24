@@ -16,6 +16,8 @@ export type PageScan = {
   /** The structured data holds a price with a figure, not just an offer without one. */
   schemaPrice: boolean;
   scripts: string;
+  /** The scripts the browser runs, without the data and templates kept in script tags. */
+  code: string;
   /** The page has the box that Next.js or Nuxt draws in; it may already be full. */
   appBox: boolean;
   /** Grey boxes that hold the place of something still to load. */
@@ -100,9 +102,10 @@ function hasPrice(node: unknown, depth = 0): boolean {
 /** `xhtml`: the page was sent as XHTML, where "/>" ends any tag. */
 export function scanPage(html: string, xhtml = false): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", appBox: false, loading: false, text: "" };
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", appBox: false, loading: false, text: "" };
   const types = new Set<string>();
   const scripts: string[] = [];
+  const code: string[] = [];
   const text: string[] = [];
   let templates = 0; // open <template>s: what is inside is not on the page
   // Open boxes, outermost first. A disabled <fieldset> switches off the buttons inside it, except those in its first
@@ -289,7 +292,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "math") formula = !selfClosed;
     else if (LEAVES_MATH.test(name) || (MATH_TEXT.test(name) && !selfClosed)) formula = false;
     if (attributes.id === "__next" || attributes.id === "__nuxt") scan.appBox = true;
-    const hidden = "hidden" in attributes || /display\s*:\s*none/i.test(attributes.style ?? ""); // kept for later, such as for a search
+    const hidden = "hidden" in attributes || /(?:^|;)\s*display\s*:\s*none/i.test(attributes.style ?? ""); // kept for later, such as for a search
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
@@ -300,7 +303,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
       box.hides = 1;
       hiding += 1;
     }
-    if (!hidden && hiding === 0 && (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
+    if (!raw && !hidden && hiding === 0 && (attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -332,7 +335,10 @@ export function scanPage(html: string, xhtml = false): PageScan {
         } catch {
           scan.brokenSchema += 1;
         }
-      } else scripts.push(attributes.src ?? "", content);
+      } else {
+        scripts.push(attributes.src ?? "", content);
+        if (/^\s*(?:$|module\s*$|(?:text|application)\/(?:x-)?(?:java|ecma)script)/i.test(attributes.type ?? "")) code.push(content);
+      }
     }
     if (stop < 0) break;
     at = stop;
@@ -340,6 +346,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
   for (const name of Object.keys(open)) close(name);
   scan.schemaTypes = [...types];
   scan.scripts = scripts.join("\n");
+  scan.code = code.join("\n");
   scan.text = oneLine(text.join(""));
   return scan;
 }
