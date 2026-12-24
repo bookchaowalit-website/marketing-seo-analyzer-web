@@ -67,8 +67,27 @@ function hasExpired(rules: string): boolean {
   return [...rules.matchAll(/unavailable_after\s*:\s*([^,]*(?:,\s*\d[^,]*)?)/gi)].some(([, date]) => Date.parse(date.trim()) < Date.now());
 }
 
-/** Leaves out the comments of a script; the "//" of an address stays. */
-const withoutComments = (code: string) => code.replace(/\/\*[^*]{0,2000}\*\/|(?<![^\s;{}])\/\/[^\n]*/g, " ");
+/** Leaves out the comments of a script, in one pass. Text in quotes stays as it is, and so does the "//" of an address. */
+function withoutComments(code: string): string {
+  const kept: string[] = [];
+  let quote = "";
+  let from = 0;
+  for (let at = 0; at < code.length; at += 1) {
+    const char = code[at];
+    if (quote) {
+      if (char === "\\") at += 1;
+      else if (char === quote || (char === "\n" && quote !== "`")) quote = "";
+    } else if (char === '"' || char === "'" || char === "`") quote = char;
+    else if (char === "/" && (code[at + 1] === "*" || (code[at + 1] === "/" && code[at - 1] !== ":"))) {
+      const block = code[at + 1] === "*";
+      const end = code.indexOf(block ? "*/" : "\n", at + 2);
+      kept.push(code.slice(from, at), " ");
+      from = end < 0 ? code.length : block ? end + 2 : end;
+      at = from - 1;
+    }
+  }
+  return kept.join("") + code.slice(from);
+}
 
 export function groupScore(items: Item[]): number | null {
   const counted = items.filter((item) => item.state !== "na");
@@ -155,8 +174,7 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "price", 4, "เห็นราคา", price ? ["pass", "พบราคาในหน้า"] : ["warn", drawnLater ? later : "ไม่พบราคาในหน้านี้"],
     "ไม่เห็นราคา หลายคนจะไปเทียบร้านอื่นก่อน", "ใส่ราคา หรืออย่างน้อย “เริ่มต้น … บาท” (ถ้าหน้านี้ไม่ใช่หน้าขาย ให้ลองตรวจลิงก์หน้าสินค้าแทน)");
 
-  // "Review cart" is a step of paying. Only a label of its own is left out: "Review" may be a heading above "Cart was easy to use".
-  const review = REVIEW.test(scan.text) || (scan.text.match(/\breviews?\b/gi)?.length ?? 0) > scan.payLabels || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
+  const review = REVIEW.test(scan.text) || scan.saysReview || scan.schemaTypes.some((type) => /^(AggregateRating|Review)$/.test(type));
   add("buy", "reviews", 4, "มีรีวิวจากลูกค้า", review ? ["pass", "พบส่วนที่พูดถึงรีวิว"] : ["warn", "ไม่พบรีวิวในหน้านี้"],
     "คนที่ยังไม่รู้จักร้าน เชื่อคำของลูกค้าคนอื่นมากกว่าคำโฆษณา", "วางรีวิวจริง 2–3 ข้อความใกล้ปุ่มซื้อ (ใช้รีวิวจริงที่ลูกค้าอนุญาตเท่านั้น)");
 

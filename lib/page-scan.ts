@@ -20,8 +20,8 @@ export type PageScan = {
   code: string;
   /** Grey boxes that hold the place of something still to load, or the empty box that Next.js or Nuxt draws the page in. */
   loading: boolean;
-  /** Labels such as "Review cart": a step of paying, not what customers say. */
-  payLabels: number;
+  /** Some text says "review", other than a label such as "Review cart", which is a step of paying. */
+  saysReview: boolean;
   text: string;
 };
 
@@ -102,7 +102,7 @@ function hasPrice(node: unknown, depth = 0): boolean {
 /** `xhtml`: the page was sent as XHTML, where "/>" ends any tag. */
 export function scanPage(html: string, xhtml = false): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
-  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", loading: false, payLabels: 0, text: "" };
+  const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", code: "", loading: false, saysReview: false, text: "" };
   const types = new Set<string>();
   const scripts: string[] = [];
   const code: string[] = [];
@@ -238,7 +238,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (source === "" || templates > 0) return;
     const piece = asWritten ? source : decodeEntities(source);
     text.push(piece);
-    if (piece.length < 100 && /^\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*$/i.test(piece)) scan.payLabels += 1;
+    if (/\breviews?\b/i.test(piece) && !(piece.length < 100 && /^\s*review\s+(?:your\s+)?(?:cart|bag|order)\s*$/i.test(piece))) scan.saysReview = true;
     for (const current of Object.values(open)) {
       if (current.size >= MAX_LABEL) continue;
       const part = piece.replace(/\s+/g, " ").slice(0, MAX_LABEL - current.size);
@@ -308,7 +308,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
       hiding += 1;
     }
     // A hidden <body> does not count as hidden: a script that has not run yet will show it, or nobody could use the page.
-    if ((!raw || name === "svg") && !hidden && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
+    if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
