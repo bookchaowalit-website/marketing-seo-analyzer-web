@@ -143,6 +143,8 @@ describe("checkStore", () => {
       `<fieldset disabled><legend>สี</legend><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><fieldset><legend>${buy}</legend></fieldset></fieldset>`,
       `<fieldset disabled><legend><fieldset disabled>${buy}</fieldset></legend></fieldset>`,
+      `<fieldset disabled><div><legend>${buy}</legend></div></fieldset>`,
+      `<fieldset disabled><div></div></section>${buy}</fieldset>`,
     ]) expect(action(html), html).toBe("fail");
     for (const html of [
       `<fieldset>${buy}</fieldset>`,
@@ -150,9 +152,17 @@ describe("checkStore", () => {
       `</fieldset><fieldset disabled><legend></fieldset>${buy}`,
       `<fieldset disabled><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><legend><fieldset disabled></fieldset>${buy}</legend></fieldset>`,
+      `<fieldset disabled><div><legend>สี</legend></div><legend>${buy}</legend></fieldset>`,
+      `<div><fieldset disabled></div>${buy}`,
+      `<div><fieldset disabled><legend></div>${buy}`,
       '<fieldset disabled><a href="/buy">ซื้อเลย</a></fieldset>',
       `<template><fieldset disabled></template>${buy}`,
     ]) expect(action(html), html).toBe("pass");
+  });
+  it("reads a page of unclosed boxes and stray end tags in one pass", () => {
+    const started = performance.now();
+    expect(state(page("<div></ul><fieldset disabled><span></section>".repeat(40_000)), "action")).toBe("fail");
+    expect(performance.now() - started).toBeLessThan(3000);
   });
   it("still reads the button and price at the end of a very long page", () => {
     const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);

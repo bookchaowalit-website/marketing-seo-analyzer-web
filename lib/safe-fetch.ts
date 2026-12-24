@@ -144,9 +144,17 @@ function metaCharset(start: string): string | undefined {
   }
 }
 
+/** The byte order mark at the very start, which browsers trust over the header and the page. */
+function markCharset(data: Buffer): string | undefined {
+  const start = data.subarray(0, 3).toString("hex");
+  if (start === "efbbbf") return "utf-8";
+  if (start.startsWith("fffe")) return "utf-16le";
+  if (start.startsWith("feff")) return "utf-16be";
+}
+
 /** Decodes with the charset of the header or the page's own meta tag (older Thai shops still send TIS-620). */
 export function decodeBody(data: Buffer, contentType: string): string {
-  const named = CHARSET.exec(contentType)?.[1] ?? metaCharset(data.subarray(0, 2048).toString("latin1"));
+  const named = markCharset(data) ?? CHARSET.exec(contentType)?.[1] ?? metaCharset(data.subarray(0, 2048).toString("latin1"));
   try {
     return new TextDecoder(named ?? "utf-8").decode(data);
   } catch {

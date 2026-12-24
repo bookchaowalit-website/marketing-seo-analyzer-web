@@ -21,6 +21,8 @@ export type PageScan = {
 
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
+/** Elements that can hold a fieldset or come between it and its legend, and that have an end tag. */
+const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|tbody|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|center)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** Most text kept for one heading, link or button, so unclosed ones cannot each hold the whole page. */
 const MAX_LABEL = 2000;
@@ -68,14 +70,29 @@ export function scanPage(html: string): PageScan {
   const scripts: string[] = [];
   const text: string[] = [];
   let templates = 0; // open <template>s: what is inside is not on the page
-  // Open <fieldset>s. A disabled one switches off the buttons inside it, except those in its first <legend>.
-  const fieldsets: { disabled: boolean; legend: "none" | "open" | "done" }[] = [];
-  let blocking = 0; // how many of them switch off a button at this point
-  const setLegend = (from: "none" | "open", to: "open" | "done") => {
-    const current = fieldsets.at(-1);
-    if (current?.legend !== from) return;
-    current.legend = to;
-    if (current.disabled) blocking += to === "open" ? -1 : 1;
+  // Open boxes, outermost first. A disabled <fieldset> switches off the buttons inside it, except those in its first
+  // <legend> child; each box remembers what it added to `blocking`, to take it back when it or a box around it ends.
+  const boxes: { name: string; adds: number; hasLegend: boolean }[] = [];
+  const openBoxes = new Map<string, number>();
+  let blocking = 0;
+  const openBox = (name: string, disabled: boolean) => {
+    const parent = boxes.at(-1);
+    let adds = name === "fieldset" && disabled ? 1 : 0;
+    if (name === "legend" && parent?.name === "fieldset" && !parent.hasLegend) {
+      parent.hasLegend = true;
+      adds = -parent.adds;
+    }
+    blocking += adds;
+    boxes.push({ name, adds, hasLegend: false });
+    openBoxes.set(name, (openBoxes.get(name) ?? 0) + 1);
+  };
+  const closeBox = (name: string) => {
+    if (!openBoxes.get(name)) return; // so a stray end tag never searches the whole list
+    for (let box = boxes.pop(); box; box = boxes.pop()) {
+      blocking -= box.adds;
+      openBoxes.set(box.name, (openBoxes.get(box.name) ?? 1) - 1);
+      if (box.name === name) return;
+    }
   };
   // Text of the open heading, link or button; one of each can be open at a time.
   const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};
@@ -128,11 +145,7 @@ export function scanPage(html: string): PageScan {
     if (closing) {
       if (templates > 0) continue;
       close(name);
-      if (name === "legend") setLegend("open", "done");
-      if (name === "fieldset") {
-        const ended = fieldsets.pop();
-        if (ended?.disabled && ended.legend !== "open") blocking -= 1;
-      }
+      closeBox(name);
       continue;
     }
     if (templates > 0) {
@@ -144,10 +157,7 @@ export function scanPage(html: string): PageScan {
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
-    if (name === "fieldset") {
-      fieldsets.push({ disabled: "disabled" in attributes, legend: "none" });
-      if ("disabled" in attributes) blocking += 1;
-    } else if (name === "legend") setLegend("none", "open");
+    if (BOX.test(name)) openBox(name, "disabled" in attributes);
     else if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
