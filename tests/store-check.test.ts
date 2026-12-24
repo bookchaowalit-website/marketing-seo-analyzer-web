@@ -172,6 +172,8 @@ describe("checkStore", () => {
       `<fieldset disabled><shop-options><legend>สี</legend></shop-options><legend>${buy}</legend></fieldset>`,
       `<table><tr><td><fieldset disabled><td>${buy}</table>`,
       `<table><tr><td><fieldset disabled><tr><td>${buy}</table>`,
+      `<script>"</script-example><fieldset disabled>"</script>${buy}`,
+      `<fieldset disabled><legend><div></legend>${buy}</fieldset>`,
       `<ul><li><blockquote><ul></blockquote><fieldset disabled></li>${buy}`,
       `<table><tr><td><fieldset disabled></td><td>${buy}</td></tr></table>`,
       `<table><tr><td><div><fieldset disabled></div>${buy}</td></tr></table>`,

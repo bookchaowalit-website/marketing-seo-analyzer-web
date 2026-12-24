@@ -24,6 +24,8 @@ const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer
 /** Elements that can hold a fieldset or come between it and its legend, and that have an end tag; also a site's own elements, such as <shop-options>. */
 const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|[a-z]+-.*)$/;
 const TABLE_PART = /^(thead|tbody|tfoot|tr|td|th)$/;
+/** Their end tags do nothing while a box of another kind is open inside them. */
+const WEAK = /^(span|label|legend|[a-z]+-.*)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
 const STYLING = /^(b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -53,6 +55,13 @@ function tagEnd(html: string, from: number): number {
   return -1;
 }
 
+/** Index of the raw element's own end tag; "</script-x>" inside a script is not one. */
+function rawEnd(lower: string, name: string, from: number): number {
+  const tag = new RegExp(`</${name}[\\s/>]`, "g");
+  tag.lastIndex = from;
+  return tag.exec(lower)?.index ?? -1;
+}
+
 function collectTypes(node: unknown, into: Set<string>, depth = 0) {
   if (depth > 12 || node === null || typeof node !== "object") return;
   if (Array.isArray(node)) return node.forEach((item) => collectTypes(item, into, depth + 1));
@@ -78,12 +87,14 @@ export function scanPage(html: string): PageScan {
   const boxes: { name: string; adds: number; hasLegend: boolean }[] = [];
   const places = new Map<string, number[]>(); // where in `boxes` each name is open, so no end tag searches the list
   const lastPlace = (name: string) => places.get(name)?.at(-1) ?? -1;
+  const strong: number[] = []; // where the boxes are that hold back a weak end tag
   let blocking = 0;
   const endFrom = (place: number) => {
     for (const box of boxes.splice(place)) {
       blocking -= box.adds;
       places.get(box.name)?.pop();
     }
+    while ((strong.at(-1) ?? -1) >= place) strong.pop();
   };
   const openBox = (name: string, disabled: boolean) => {
     if (TABLE_PART.test(name)) {
@@ -101,18 +112,20 @@ export function scanPage(html: string): PageScan {
     blocking += adds;
     if (!places.has(name)) places.set(name, []);
     places.get(name)?.push(boxes.length);
+    if (!WEAK.test(name) && !STYLING.test(name)) strong.push(boxes.length);
     boxes.push({ name, adds, hasLegend: false });
   };
   const closeBox = (name: string) => {
     const place = lastPlace(name);
-    // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and the others here do not end a fieldset.
+    // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and a weak one does not end a stronger box.
     const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
-    const fieldset = /^(span|label|legend|[a-z]+-.*)$/.test(name) ? lastPlace("fieldset") : -1;
+    const held = WEAK.test(name) ? strong.at(-1) ?? -1 : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
-    if (place < 0 || place < cell || place < fieldset || place < list) return;
-    if (name === "form") while (/^(li|dd|dt)$/.test(boxes.at(-1)?.name ?? "")) places.get(boxes.pop()?.name ?? "")?.pop(); // these need no end tag
+    if (place < 0 || place < cell || place < held || place < list) return;
+    if (name === "form") while (/^(li|dd|dt)$/.test(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // these need no end tag
     if (name === "form" || STYLING.test(name)) {
       boxes[place].name = "";
+      if (name === "form") strong.splice(strong.lastIndexOf(place), 1);
       places.get(name)?.pop();
     } else {
       endFrom(place);
@@ -175,7 +188,7 @@ export function scanPage(html: string): PageScan {
     }
     if (templates > 0) {
       if (!RAW.has(name)) continue;
-      const stop = lower.indexOf(`</${name}`, at); // a script's text may look like tags
+      const stop = rawEnd(lower, name, at); // a script's text may look like tags
       if (stop < 0) break;
       at = stop;
       continue;
@@ -200,7 +213,7 @@ export function scanPage(html: string): PageScan {
       open[name] = { parts: attributes["aria-label"] ? [`${attributes["aria-label"]} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
     if (!RAW.has(name) || html[end - 1] === "/") continue;
-    const stop = lower.indexOf(`</${name}`, at);
+    const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
     if (name === "title" && !scan.title) scan.title = tidy(content);
     if (name === "script") {
