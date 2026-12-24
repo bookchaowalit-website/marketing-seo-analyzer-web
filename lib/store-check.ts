@@ -36,6 +36,7 @@ const PAID_CLUB = /(?:บาท|฿)[^\d]{0,12}(?:\/|ต่อ|ราย)\s*(?:�
 // "สั่งซื้อ" alone is too often part of a guide.
 const BUY_IN_SCRIPT = /(?:ใส่|ลง)(?:ใน)?ตะกร้า|\badd to (?:cart|bag)\b|\bbuy now\b/gi;
 const GUIDE = /วิธี|ขั้นตอน|เงื่อนไข|นโยบาย|ประวัติ|how to|policy|terms|history/i;
+const FOREIGN_PRICE = /[$€£¥]\s?\d|\d\s?(?:[$€£¥]|USD\b|ดอลลาร์)|\bUSD\s?\d/i;
 const PRICE = /(?:฿|\bTHB)\s?\d|\d\s?(?:บาท|฿|THB\b)|\d\.-/i;
 const POLICY = /คืนสินค้า|คืนเงิน|เปลี่ยนสินค้า|จัดส่ง|การส่งสินค้า|รับประกัน|refund|return|shipping|delivery|warranty/i;
 const REVIEW = /รีวิว|เสียงจากลูกค้า|ความเห็นลูกค้า|ความคิดเห็นจากลูกค้า|testimonial/i;
@@ -72,7 +73,8 @@ function hasExpired(rules: string): boolean {
 }
 
 /** Leaves out the comments of a script, in one pass. Quoted text and patterns stay as they are. */
-function withoutComments(code: string): string {
+function withoutComments(source: string): string {
+  const code = source.replace(/\r\n?/g, "\n");
   const kept: string[] = [];
   let quote = ""; // what ends the text or the /pattern/ we are in
   let inSet = false; // in the [set] of a pattern, where "/" does not end it
@@ -172,7 +174,7 @@ export function checkStore(page: PageInput): StoreReport {
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
   const paidClub = PAID_CLUB.test(scan.text);
-  const invites = (text: string) => BUY.test((paidClub || PRICE.test(text) ? text : text.replace(JOIN_CLUB, "")).replace(JOIN_FREE, ""));
+  const invites = (text: string) => BUY.test((PRICE.test(text) || FOREIGN_PRICE.test(text) || (paidClub && !/ฟรี|\bfree\b/i.test(text)) ? text : text.replace(JOIN_CLUB, "")).replace(JOIN_FREE, ""));
   const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && invites(text) && !GUIDE.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"

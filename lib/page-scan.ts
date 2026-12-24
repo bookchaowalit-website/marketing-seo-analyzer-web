@@ -316,12 +316,14 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "svg") reopen();
     else if (!formula && !empty && (!raw || name === "xmp")) openBox(name, "disabled" in attributes);
     const box = boxes.at(-1);
+    const details = name === "summary" && box?.name === name ? boxes.at(-2) : undefined;
+    const unfolded = details?.folds === true;
+    if (details) details.folds = false; // only the first <summary> shows, or none when that one is hidden
     if (hidden && !empty && box?.name === name && box.hides === 0) {
       box.hides = 1;
       box.folds = name === "details" && display !== "none" && !("hidden" in attributes);
       hiding += 1;
-    } else if (name === "summary" && !hidden && box?.name === name && boxes.at(-2)?.folds) {
-      Object.assign(boxes.at(-2) ?? {}, { folds: false }); // only the first
+    } else if (box && unfolded) {
       box.hides = -1; // the one part of a closed <details> on the screen
       hiding -= 1;
     }
