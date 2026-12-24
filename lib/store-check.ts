@@ -31,7 +31,7 @@ const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
 const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)(?!\s+(?:สัมมนา|อบรม|เสวนา|ประชุม|วิ่ง|แข่ง|แสดง|แฟร์|อีเวนต์|เวิร์ก))|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free)(?!\s*(?:ค่า|จัดส่ง|ส่ง)))/gi;
 // An amount right after one of these words is a gift or a discount, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
-const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม|ราคา)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*฿?\s*\d[\d,.]*\s*(?:บาท|฿)?/g;
+const GIFT = /(?:คูปอง|ลด(?:ทันที|เพิ่ม|ราคา)?|โบนัส|(?<!บัตร)เครดิต|แต้ม|เงินคืน|รับ(?:ทันที|เงิน)?)\s*(?:มูลค่า|สูงสุด|อีก)?\s*(?:[฿$€£¥]|THB|USD)?\s*\d[\d,.]*\s*(?:บาท|[฿$€£¥]|THB|USD|ดอลลาร์)?/gi;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
@@ -222,7 +222,7 @@ export function checkStore(page: PageInput): StoreReport {
   const maybePhone = tags.map((tag) => parseAttributes(tag)).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
-    return fitsPhone(content) || /\$\{|["'`]\s*\+|\+\s*["'`]/.test(content) || /(?:^|[\s,;])width\s*=\s*0*(?:[1-9]\d?|[1-4]\d\d|500)(?![\d.])/i.test(content);
+    return fitsPhone(content) || /\$\{|["'`]\s*\+|\+\s*["'`]/.test(content) || /(?:^|[\s,;])width\s*=\s*(?:[2-4]\d\d|500)(?![\d.])/i.test(content);
   });
   add("buy", "mobile", 6, "ตั้งค่าให้พอดีจอมือถือ", fitsPhone(viewport) ? ["pass", "ตั้งค่าแล้ว"] : maybePhone ? ["na", "ตั้งด้วยสคริปต์ จึงมองจากภายนอกไม่ชัด"] : ["fail", "ยังไม่ได้ตั้งค่า หน้าอาจย่อจนอ่านยาก"],
     "ลูกค้าส่วนใหญ่เปิดจากมือถือ", "เพิ่มแท็ก viewport แล้วลองเปิดหน้าจริงบนมือถือ");

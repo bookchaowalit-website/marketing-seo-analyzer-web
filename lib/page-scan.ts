@@ -160,7 +160,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     places.get(name)?.push(boxes.length);
     if (STRONG.test(name)) strong.push(boxes.length);
     if (EDGE.test(name)) edges.push(boxes.length);
-    boxes.push({ name, adds, hides: 0, hasLegend: false, ended: APART.test(name) ? ended.splice(0) : undefined });
+    boxes.push({ unseen: boxes.at(-1)?.unseen, name, adds, hides: 0, hasLegend: false, ended: APART.test(name) ? ended.splice(0) : undefined });
   };
   /** Opens the ended styling again, before text or a tag that goes inside it. */
   const reopen = () => {
@@ -321,14 +321,15 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "button") closeBox(name); // a button holds no other button
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
+    const boxBefore = boxes.at(-1);
     if (name === "svg") reopen();
     else if (!formula && !empty && (!raw || name === "xmp")) openBox(name, "disabled" in attributes);
     const box = boxes.at(-1);
     // A part inside may show itself again, so each box takes this from the one around it.
     const visibility = styleValue(attributes.style, VISIBILITY);
-    const opened = !empty && box?.name === name && box.unseen === undefined;
-    const unseen = visibility && !/^(inherit|unset)$/.test(visibility) ? /^(hidden|collapse)$/.test(visibility) : (opened ? boxes.at(-2) : box)?.unseen === true;
-    if (opened) box.unseen = unseen;
+    const opened = !empty && box?.name === name && box !== boxBefore;
+    const unseen = visibility && !/^(inherit|unset)$/.test(visibility) ? /^(hidden|collapse)$/.test(visibility) : box?.unseen === true;
+    if (opened) box.unseen = unseen; // boxes inside start from this
     const details = name === "summary" && box?.name === name ? boxes.at(-2) : undefined;
     const unfolded = details?.folds === true;
     if (details) details.folds = false; // only the first <summary> shows, or none when that one is hidden
