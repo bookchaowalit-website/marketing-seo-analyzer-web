@@ -131,7 +131,7 @@ export function checkStore(page: PageInput): StoreReport {
 
   const links = scan.anchors.filter((anchor) => anchor.href !== ""); // without an address there is nothing to press
   const scripts = scan.scripts.replaceAll("\\/", "/").replace(/\\u([\da-f]{4})/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
-  const drawnLater = scan.loading || (scan.appBox && scan.text.length < 200); // what is missing from the HTML may still be on the screen
+  const drawnLater = scan.loading; // what is missing from the HTML may still be on the screen
   const later = "ไม่พบในโค้ดที่ส่งมาตอนแรก อาจโหลดทีหลังด้วยสคริปต์ ถ้าเห็นบนหน้าจอแล้ว ข้ามข้อนี้ได้";
   const chat = links.some((link) => opensChat(link.href, url));
   // Whole addresses: a share link may carry a chat address inside. An address in a script does not prove there is a button.
@@ -140,13 +140,7 @@ export function checkStore(page: PageInput): StoreReport {
   add("buy", "contact", 6, "ทักหรือโทรได้ในคลิกเดียว", chat ? ["pass", "พบลิงก์แชทหรือเบอร์ที่กดได้"] : chatInScript ? ["warn", "พบที่อยู่แชทในสคริปต์ แต่ยืนยันไม่ได้ว่ามีปุ่มให้กด ถ้าเห็นปุ่มบนหน้าจอแล้ว ข้ามข้อนี้ได้"] : contact ? ["warn", "มีหน้าติดต่อหรืออีเมล แต่ไม่พบลิงก์แชทหรือเบอร์ที่กดได้"] : drawnLater ? ["warn", later] : ["fail", "ไม่พบช่องทางติดต่อที่กดได้"],
     "ลูกค้าไทยจำนวนมากอยากถามก่อนซื้อ ยิ่งทักยากยิ่งหาย", "ใส่ปุ่ม LINE, Messenger หรือเบอร์โทรที่กดได้ ให้เห็นโดยไม่ต้องเลื่อนหา");
 
-  // A menu entry "Shop" counts when it opens another page; its label for screen readers may repeat it.
-  const opensPage = (href: string) => {
-    const to = URL.canParse(href, url) ? new URL(href, url) : url;
-    return /^https?:$/.test(to.protocol) && (to.host !== url.host || to.pathname + to.search !== path);
-  };
-  const shopLink = links.find((link) => /^\s*shop(?:\s+shop)?\s*$/i.test(link.text) && opensPage(link.href))?.text;
-  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text)) ?? shopLink?.trim();
+  const action = [...scan.buttons, ...links.map((link) => link.text)].find((text) => text.length <= 60 && BUY.test(text.trim().replace(JOIN, "")) && !GUIDE.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
     const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
     return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button
@@ -169,7 +163,7 @@ export function checkStore(page: PageInput): StoreReport {
   const viewport = meta("viewport");
   const fitsPhone = (content: string) => /width\s*=\s*device-width/i.test(content) || Number(/initial-scale\s*=\s*([\d.]+)/i.exec(content)?.[1]) === 1;
   // A script may write one tag for phones and one for computers. A fixed value that does not fit a phone does not help; one the script works out may.
-  const tags = viewport ? [] : (scan.code.match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
+  const tags = viewport ? [] : (scan.code.replace(/\/\*[^*]{0,2000}\*\/|(?<![^\s;{}])\/\/[^\n]*/g, " ").match(/<meta\s[^>]{0,500}/gi) ?? []).filter((tag) => /viewport/i.test(tag)).slice(0, 50);
   const maybePhone = tags.flatMap((tag) => scanPage(`${tag.replaceAll("\\", "")}>`).metas).some((tag) => {
     if (tag.name?.toLowerCase() !== "viewport") return false;
     const content = tag.content ?? "";
