@@ -31,7 +31,7 @@ const BUY = /ช[้็]อปเลย|(?<!รับ)ซื้อ|(?:ใส่|
 // Joining the staff or a newsletter is not buying, though "สมัครเรียน" and "สมัครงานสัมมนา" (an event) are.
 const JOIN_FREE = /สมัคร(?:งาน(?=กับ|ที่|ตำแหน่ง|ออนไลน์|พนักงาน|[^ก-๙]|$)|รับข่าวสาร|รับจดหมายข่าว|(?:เป็น)?(?:สมาชิก|ใหม่)\s*(?:ฟรี|free))/gi;
 // What stands after these words is a gift, not the price of joining: "สมัครสมาชิก รับคูปอง 100 บาท".
-const GIFT = /รับ|ลด|คูปอง|โบนัส|เครดิต|แต้ม/;
+const GIFT = /(?<!สำห)รับ|ลด(?!น้ำหนัก)|คูปอง|โบนัส|เครดิต|แต้ม/;
 // A club may be free or paid. Only a price on the button itself tells; otherwise the report says it cannot know.
 const JOIN_CLUB = /สมัคร(?:เป็น)?(?:สมาชิก|ใหม่)/g;
 // "สั่งซื้อ" alone is too often part of a guide.
@@ -192,7 +192,7 @@ export function checkStore(page: PageInput): StoreReport {
   const action = labels.find((text) => BUY.test(PRICE.test(text.split(GIFT)[0]) ? text : text.replace(JOIN_CLUB, "")));
   const club = labels.find((text) => text.search(JOIN_CLUB) >= 0 && !/ฟรี|\bfree\b/i.test(text));
   const buyInScript = [...scripts.matchAll(BUY_IN_SCRIPT)].some(({ index }) => {
-    const before = scripts.slice(Math.max(0, index - 80), index).replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
+    const before = scripts.slice(Math.max(0, index - 120), index).replace(/<\/?(?:strong|b|em|i|u|span|mark|small)\b[^<>]*>/gi, "").replace(/(?<=\p{L}\s)\\?["'`]$/u, ""); // How to "Add to cart"
     return !GUIDE.test(before.split(/(?<!\\)["'`]|[<>\n]/).pop() ?? ""); // a guide, not a button
   });
   add("buy", "action", 6, "ปุ่มชวนซื้อหรือจอง", action ? ["pass", `พบ “${action}”`] : drawnLater || buyInScript ? ["warn", later] : club ? ["warn", `พบแต่ “${club.trim()}” ถ้าเป็นการสมัครแบบเสียเงิน ข้ามข้อนี้ได้ ถ้าไม่ใช่ ควรมีปุ่มซื้อหรือจอง`] : ["fail", "ไม่พบปุ่มที่ชวนให้ทำขั้นต่อไป"],

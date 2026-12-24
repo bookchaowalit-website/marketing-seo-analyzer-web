@@ -113,7 +113,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
   let templates = 0; // open <template>s: what is inside is not on the page
   // Open boxes, outermost first. A disabled <fieldset> switches off the buttons inside it, except those in its first
   // <legend> child; each box remembers what it added to `blocking`, to take it back when it or a box around it ends.
-  const boxes: { name: string; adds: number; hides: number; folds?: boolean; hasLegend: boolean; ended?: string[] }[] = [];
+  const boxes: { name: string; adds: number; hides: number; folds?: boolean; unseen?: boolean; hasLegend: boolean; ended?: string[] }[] = [];
   let ended: string[] = []; // styling to open again; what waited outside a cell is kept with the cell
   const places = new Map<string, number[]>(); // where in `boxes` each name was opened, so no end tag searches the list
   const lastPlace = (name: string) => {
@@ -316,6 +316,11 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if (name === "svg") reopen();
     else if (!formula && !empty && (!raw || name === "xmp")) openBox(name, "disabled" in attributes);
     const box = boxes.at(-1);
+    // A part inside may show itself again, so each box takes this from the one around it.
+    const visibility = [...(attributes.style ?? "").matchAll(/(?:^|;)\s*visibility\s*:\s*(visible|hidden|collapse)\s*(?=;|!|$)/gi)].at(-1)?.[1].toLowerCase();
+    const opened = !empty && box?.name === name && box.unseen === undefined;
+    const unseen = visibility ? visibility !== "visible" : (opened ? boxes.at(-2) : box)?.unseen === true;
+    if (opened) box.unseen = unseen;
     const details = name === "summary" && box?.name === name ? boxes.at(-2) : undefined;
     const unfolded = details?.folds === true;
     if (details) details.folds = false; // only the first <summary> shows, or none when that one is hidden
@@ -328,7 +333,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
       hiding -= 1;
     }
     // A hidden <body> does not count as hidden: a script that has not run yet will show it, or nobody could use the page.
-    if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
+    if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && !unseen && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
