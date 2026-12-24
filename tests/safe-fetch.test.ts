@@ -82,7 +82,7 @@ describe("safeFetch", () => {
     expect(decodeBody(Buffer.concat([Buffer.from('<meta charset = "tis-620">'), thai]), "text/html")).toContain("กา");
     expect(decodeBody(Buffer.from('<!-- old charset = "tis-620" --><p>charset=tis-620</p><meta charset="utf-8">ก'), "text/html")).toContain("ก");
     expect(decodeBody(Buffer.concat([Buffer.from('<p title="<!--"><meta data-note="a > b" charset="tis-620">'), thai]), "text/html")).toContain("กา");
-    for (const before of [`<script>var a="<example '"</script>`, '<meta http-equiv="Content-Type" content="text/html; charset=tis-620">']) {
+    for (const before of [`<script>var a="<example '"</script>`, '<meta http-equiv="Content-Type" content="text/html; charset=tis-620">', '<meta charset=" ">', '<meta charset="tis-620" charset="utf-8">']) {
       expect(decodeBody(Buffer.concat([Buffer.from(`${before}<meta charset="tis-620"><p title='x'>`), thai]), "text/html"), before).toContain("กา");
     }
     expect(decodeBody(Buffer.from('<meta name="description" content="Use > and charset=windows-874"><meta charset="utf-8">ก'), "text/html")).toContain("ก");

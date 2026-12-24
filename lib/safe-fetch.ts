@@ -130,7 +130,8 @@ const CHARSET = /charset\s{0,20}=\s{0,20}["']?\s{0,20}([\w-]+)/i;
 /** The page's own declaration, read by the page scanner so that scripts, comments and quoted text cannot pass for one. */
 function metaCharset(start: string): string | undefined {
   for (const meta of scanPage(start).metas) {
-    if (meta.charset) return meta.charset.trim();
+    const own = meta.charset?.trim();
+    if (own) return own;
     const named = /^content-type$/i.test(meta["http-equiv"] ?? "") ? CHARSET.exec(meta.content ?? "")?.[1] : undefined;
     if (named) return named;
   }
