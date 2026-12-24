@@ -22,8 +22,11 @@ export type PageScan = {
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a)$/;
 /** Elements that can hold a fieldset or come between it and its legend, and that have an end tag; also a site's own elements, such as <shop-options>. */
-const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|[a-z]+-.*)$/;
+const BOX = /^(fieldset|legend|form|div|span|label|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|button|p|h[1-6]|[a-z]+-.*)$/;
+const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
 const TABLE_PART = /^(thead|tbody|tfoot|tr|td|th)$/;
+/** Their start tags end an open paragraph. */
+const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|aside|header|footer|main|nav|details|dialog|figure|figcaption|summary|blockquote|address|menu|pre|center|p|h[1-6])$/;
 /** Their end tags do nothing while a box of another kind is open inside them. */
 const WEAK = /^(span|label|legend|[a-z]+-.*)$/;
 /** Text styling: its end tag ends it alone, as </form> does, and leaves open what was opened inside it. */
@@ -57,9 +60,10 @@ function tagEnd(html: string, from: number): number {
 
 /** Index of the raw element's own end tag; "</script-x>" inside a script is not one. */
 function rawEnd(lower: string, name: string, from: number): number {
-  const tag = new RegExp(`</${name}[\\s/>]`, "g");
-  tag.lastIndex = from;
-  return tag.exec(lower)?.index ?? -1;
+  const tag = `</${name}`;
+  let at = lower.indexOf(tag, from);
+  while (at >= 0 && !/[\s/>]/.test(lower[at + tag.length] ?? "")) at = lower.indexOf(tag, at + tag.length);
+  return at;
 }
 
 function collectTypes(node: unknown, into: Set<string>, depth = 0) {
@@ -103,6 +107,8 @@ export function scanPage(html: string): PageScan {
       endFrom(Math.max(...above.map(lastPlace)) + 1); // a new cell or row ends the one before it
     }
     if (name === "form" && lastPlace("form") >= 0) return; // so is a form inside a form
+    if (CLOSES_P.test(name) && lastPlace("p") > lastPlace("button")) closeBox("p"); // a paragraph holds no other box
+    if (HEADINGS.includes(name) && HEADINGS.includes(boxes.at(-1)?.name ?? "")) endFrom(boxes.length - 1); // nor a heading another heading
     const parent = boxes.at(-1);
     let adds = name === "fieldset" && disabled ? 1 : 0;
     if (name === "legend" && parent?.name === "fieldset" && !parent.hasLegend) {
@@ -116,7 +122,7 @@ export function scanPage(html: string): PageScan {
     boxes.push({ name, adds, hasLegend: false });
   };
   const closeBox = (name: string) => {
-    const place = lastPlace(name);
+    const place = HEADINGS.includes(name) ? Math.max(...HEADINGS.map(lastPlace)) : lastPlace(name); // any heading's end tag ends the open one
     // As in a browser, an end tag does not reach out of a table or its cell, </li> not out of an inner list, and a weak one does not end a stronger box.
     const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"));
     const held = WEAK.test(name) ? strong.at(-1) ?? -1 : -1;
@@ -168,7 +174,7 @@ export function scanPage(html: string): PageScan {
       continue;
     }
     const closing = html[start + 1] === "/";
-    const name = /^[a-z][a-z0-9-]*/.exec(lower.slice(start + (closing ? 2 : 1), start + 32))?.[0];
+    const name = /^[a-z][^\s/>]*/.exec(lower.slice(start + (closing ? 2 : 1), start + 64))?.[0];
     if (!name && html[start + 1] !== "!" && html[start + 1] !== "?") {
       addText("<");
       at = start + 1;
@@ -194,9 +200,10 @@ export function scanPage(html: string): PageScan {
       continue;
     }
     const attributes = parseAttributes(html.slice(start, Math.min(end + 1, start + 20_000)));
+    if (name === "button") closeBox(name); // a button holds no other button
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (BOX.test(name) || STYLING.test(name)) openBox(name, "disabled" in attributes);
-    else if (name === "meta") scan.metas.push(attributes);
+    if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
       scan.images.total += 1;
