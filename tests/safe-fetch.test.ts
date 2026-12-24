@@ -107,6 +107,12 @@ describe("runCheck", () => {
     expect([state(report, "indexable"), state(report, "sitemap"), state(report, "ai-access")]).toEqual(["fail", "pass", "pass"]);
   });
 
+  it("reads /> as the end of a tag only on a page sent as XHTML", async () => {
+    const html = '<fieldset disabled=""><mark /><legend><button>ซื้อเลย</button></legend></fieldset>';
+    const base = await site({ "/x": [200, html, "application/xhtml+xml; charset=utf-8"], "/h": [200, html, "text/html; charset=utf-8"] });
+    expect([state(await check(`${base}/x`), "action"), state(await check(`${base}/h`), "action")]).toEqual(["pass", "fail"]);
+  });
+
   it("does not blame the shop for files it could not read", async () => {
     const report = await check(await site({ "/": [200, "<title>x</title>"], "/robots.txt": [500, ""], "/sitemap.xml": [500, ""] }));
     expect([state(report, "indexable"), state(report, "sitemap"), state(report, "ai-access")]).toEqual(["na", "na", "na"]);

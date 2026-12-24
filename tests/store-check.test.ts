@@ -200,7 +200,7 @@ describe("checkStore", () => {
       `<fieldset disabled><math><div></div><legend>${buy}</legend></math></fieldset>`,
       `<svg class="cart"/>${buy}`,
       `<svg width=24 height=24/><!--${"x".repeat(3000)}--><div>${buy}</div>`,
-      `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><script src="/shop.js" /><p>${buy}</p></html>`,
+      `<script src="/shop.js" /><p>${buy}</p>`,
       `<fieldset disabled><svg height=24/><path d="M0"/></svg><legend>${buy}</legend></fieldset>`,
       `<math><xmp>x</math>${buy}`,
       `<fieldset disabled><math><abbr/></math><legend>${buy}</legend></fieldset>`,
@@ -232,6 +232,12 @@ describe("checkStore", () => {
       '<fieldset disabled><a href="/buy">ซื้อเลย</a></fieldset>',
       `<template><fieldset disabled></template>${buy}`,
     ]) expect(action(html), html).toBe("pass");
+  });
+  it("lets any tag end with /> on a page sent as XHTML, and only there", () => {
+    const buy = "<button>ซื้อเลย</button>";
+    for (const html of [`<fieldset disabled=""><mark /><legend>${buy}</legend></fieldset>`, `<xmp />${buy}`, `<fieldset disabled="" />${buy}`]) {
+      expect([state(page(html, { xhtml: true }), "action"), state(page(html), "action")], html).toEqual(["pass", "fail"]);
+    }
   });
   it("reads the example code of an <xmp> as text on the page", () => {
     expect(state(page("<xmp><b>390 บาท</b></xmp>"), "price")).toBe("pass");

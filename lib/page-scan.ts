@@ -93,7 +93,8 @@ function hasPrice(node: unknown, depth = 0): boolean {
   return Object.entries(node).some(([key, value]) => (/^(?:price|lowPrice|highPrice)$/.test(key) && /^(?:number|string)$/.test(typeof value) && /\d/.test(String(value))) || hasPrice(value, depth + 1));
 }
 
-export function scanPage(html: string): PageScan {
+/** `xhtml`: the page was sent as XHTML, where "/>" ends any tag. */
+export function scanPage(html: string, xhtml = false): PageScan {
   const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   const scan: PageScan = { title: "", h1: [], h2: [], metas: [], links: [], images: { total: 0, withAlt: 0 }, anchors: [], buttons: [], schemaTypes: [], brokenSchema: 0, schemaPrice: false, scripts: "", text: "" };
   const types = new Set<string>();
@@ -282,7 +283,7 @@ export function scanPage(html: string): PageScan {
     if (name === "input" || name === "textarea") closeBox("select"); // nor a list of choices a field; newer Chromium keeps a <textarea> in it, but where browsers differ a buy button counts
     const disabled = (name !== "a" && "disabled" in attributes) || (blocking > 0 && (name === "button" || name === "input")) || attributes["aria-disabled"]?.toLowerCase() === "true"; // a sold-out "Buy now" cannot be pressed
     if (name === "svg") reopen();
-    else if (!formula && (!RAW.has(name) || name === "xmp")) openBox(name, "disabled" in attributes);
+    else if (!formula && !(xhtml && selfClosed) && (!RAW.has(name) || name === "xmp")) openBox(name, "disabled" in attributes);
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
     else if (name === "img") {
@@ -299,7 +300,7 @@ export function scanPage(html: string): PageScan {
       const href = disabled ? "" : decodeEntities(attributes.href ?? "").trim();
       open[name] = { parts: attributes["aria-label"] ? [`${decodeEntities(attributes["aria-label"])} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
-    if (!RAW.has(name) || (selfClosed && name !== "xmp") || (formula && /^(xmp|noembed|noframes)$/.test(name))) continue; // HTML ends only an <svg/> there, but XHTML pages end any tag, and reading on loses less than stopping
+    if (!RAW.has(name) || (selfClosed && (xhtml || name !== "xmp")) || (formula && /^(xmp|noembed|noframes)$/.test(name))) continue; // HTML ends only an <svg/> there, but reading on loses less than stopping
     const stop = rawEnd(lower, name, at);
     const content = html.slice(at, stop < 0 ? html.length : stop);
     if (name === "xmp") addText(content, true);
