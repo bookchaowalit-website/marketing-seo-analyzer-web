@@ -22,20 +22,22 @@ export type PageScan = {
 /** What is inside is not read as tags; the text of an <xmp> (an old way to show code) is on the page, the others' is not. */
 const RAW = new Set(["script", "style", "title", "textarea", "noscript", "svg", "iframe", "xmp", "noembed", "noframes"]);
 const BLOCK = /^(p|div|li|ul|ol|br|tr|td|th|h[1-6]|section|article|header|footer|nav|main|button|a|xmp)$/;
-/** Not followed as open boxes: tags with no content, the page's own frame, and table parts that hold no fieldset. */
-const NOT_BOX = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr|html|head|body|frameset|template|caption|colgroup)$/;
+/** Not followed as open boxes: tags with no content, the page's own frame, and table columns. */
+const NOT_BOX = /^(area|base|basefont|bgsound|br|col|embed|frame|hr|image|img|input|keygen|link|meta|param|source|track|wbr|html|head|body|frameset|template|colgroup)$/;
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
-const TABLE_PART = /^(thead|tbody|tfoot|tr|td|th)$/;
+const TABLE_PART = /^(caption|thead|tbody|tfoot|tr|td|th)$/;
 /** Their start tags end an open paragraph. */
 const CLOSES_P = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|section|article|aside|header|footer|main|nav|search|hgroup|details|dialog|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|p|h[1-6]|hr)$/;
 /** Any other box, such as <span>, <abbr> or a site's own <shop-options>, is weak: its end tag does nothing while one of these is open inside it. */
-const STRONG = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|hgroup|details|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|button|p|h[1-6]|object|marquee|applet|select)$/;
+const STRONG = /^(fieldset|form|div|ul|ol|li|dl|dt|dd|table|caption|thead|tbody|tfoot|tr|td|th|section|article|aside|header|footer|main|nav|hgroup|details|figure|figcaption|summary|blockquote|address|menu|dir|pre|listing|xmp|center|button|p|h[1-6]|object|marquee|applet|select)$/;
 /** Text styling. When the box around it ends first, a browser opens it again at the next text, so that it goes on. */
 const STYLING = /^(a|nobr|b|strong|i|em|u|s|small|big|font|code|strike|tt)$/;
 /** Tags that do not open ended styling again, besides those of CLOSES_P. */
 const NO_STYLE = /^(base|basefont|bgsound|link|meta|param|source|track|col|colgroup|caption|frame|frameset|html|head|body|template|thead|tbody|tfoot|tr|td|th|rb|rp|rt|rtc|script|style|title|textarea|noscript|iframe|noembed|noframes)$/;
 /** Styling neither goes on into these nor comes out of them. */
-const APART = /^(td|th|object|marquee|applet)$/;
+const APART = /^(caption|td|th|object|marquee|applet)$/;
+/** An end tag inside one of these does not reach out of it. */
+const EDGE = /^(table|caption|td|th|select|object|marquee|applet)$/;
 /** Tags of formulas (MathML). */
 const FORMULA = /^(math|mi|mn|mo|ms|mtext|mspace|mrow|mfrac|msqrt|mroot|mstyle|merror|mpadded|mphantom|menclose|msub|msup|msubsup|munder|mover|munderover|mmultiscripts|mprescripts|mtable|mtr|mtd|maction|none|semantics|annotation|annotation-xml)$/;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -98,16 +100,20 @@ export function scanPage(html: string): PageScan {
   // <legend> child; each box remembers what it added to `blocking`, to take it back when it or a box around it ends.
   const boxes: { name: string; adds: number; hasLegend: boolean; ended?: string[] }[] = [];
   let ended: string[] = []; // styling to open again; what waited outside a cell is kept with the cell
-  const places = new Map<string, number[]>(); // where in `boxes` each name is open, so no end tag searches the list
-  const lastPlace = (name: string) => places.get(name)?.at(-1) ?? -1;
+  const places = new Map<string, number[]>(); // where in `boxes` each name was opened, so no end tag searches the list
+  const lastPlace = (name: string) => {
+    const opened = places.get(name) ?? [];
+    while (opened.length > 0 && boxes[opened[opened.length - 1]]?.name !== name) opened.pop(); // ended since
+    return opened.at(-1) ?? -1;
+  };
   const strong: number[] = []; // where the boxes are that hold back a weak end tag
+  const edges: number[] = []; // where the boxes are that no end tag reaches out of
   let blocking = 0;
   const endFrom = (place: number, forGood = -1) => {
     const styles: string[] = [];
     let cell: string[] | undefined;
     for (const [index, box] of boxes.splice(place).entries()) {
       blocking -= box.adds;
-      places.get(box.name)?.pop();
       if (!cell && STYLING.test(box.name) && place + index !== forGood) styles.push(box.name);
       cell ??= box.ended;
     }
@@ -120,12 +126,14 @@ export function scanPage(html: string): PageScan {
       if (count <= 3) ended.push(name); // a browser opens only the last three alike
     }
     ended.reverse();
-    while ((strong.at(-1) ?? -1) >= place) strong.pop();
+    while (strong.length > 0 && strong[strong.length - 1] >= place) strong.pop();
+    while (edges.length > 0 && edges[edges.length - 1] >= place) edges.pop();
   };
   const push = (name: string, adds = 0) => {
     if (!places.has(name)) places.set(name, []);
     places.get(name)?.push(boxes.length);
     if (STRONG.test(name)) strong.push(boxes.length);
+    if (EDGE.test(name)) edges.push(boxes.length);
     boxes.push({ name, adds, hasLegend: false, ended: APART.test(name) ? ended.splice(0) : undefined });
   };
   /** Opens the ended styling again, before text or a tag that goes inside it. */
@@ -140,8 +148,6 @@ export function scanPage(html: string): PageScan {
     for (let at = end - 1; at >= place; at -= 1) {
       const box = boxes[at];
       if (box.name === "" || STYLING.test(box.name)) continue;
-      const open = places.get(box.name);
-      open?.splice(open.lastIndexOf(at), 1);
       blocking -= box.adds;
       Object.assign(box, { name: "", adds: 0 });
     }
@@ -183,7 +189,7 @@ export function scanPage(html: string): PageScan {
     if (STYLING.test(name) && ended.includes(name)) return void ended.splice(ended.lastIndexOf(name), 1);
     const place = HEADINGS.includes(name) ? Math.max(...HEADINGS.map(lastPlace)) : lastPlace(name); // any heading's end tag ends the open one
     // As in a browser, an end tag does not reach out of a table, its cell or a list of choices, </li> not out of an inner list, and a weak one does not end a stronger box.
-    const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : Math.max(lastPlace("table"), lastPlace("td"), lastPlace("th"), lastPlace("select"), lastPlace("object"), lastPlace("marquee"), lastPlace("applet"));
+    const cell = name === "table" ? -1 : TABLE_PART.test(name) ? lastPlace("table") : edges.at(-1) ?? -1;
     const held = !STRONG.test(name) && !STYLING.test(name) && name !== "dialog" && name !== "search" ? strong.at(-1) ?? -1 : -1;
     const list = name === "li" ? Math.max(lastPlace("ul"), lastPlace("ol")) : -1;
     if (place < 0 || place < cell || place < held || place < list) return;
@@ -192,7 +198,6 @@ export function scanPage(html: string): PageScan {
       endFrom(place, place);
     } else if (name === "form" || STYLING.test(name)) {
       boxes[place].name = "";
-      places.get(name)?.pop();
       if (name === "form") strong.splice(strong.lastIndexOf(place), 1);
       else endPlain(place + 1);
     } else {

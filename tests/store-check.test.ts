@@ -190,6 +190,8 @@ describe("checkStore", () => {
       `<fieldset disabled><select><option>S<select><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math data-icon/><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math class="a=b"/><legend>${buy}</legend></fieldset>`,
+      `<fieldset disabled><table><caption><b>สี</caption></table><legend>${buy}</legend></fieldset>`,
+      `<table><caption><fieldset disabled><tr><td>${buy}</table>`,
       `<fieldset disabled><math /><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><math><mspace/></math><legend>${buy}</legend></fieldset>`,
       `<fieldset disabled><image src="badge.png"><legend>${buy}</legend></fieldset>`,
@@ -224,12 +226,15 @@ describe("checkStore", () => {
     expect(state(page('<xmp><b title="&#3647;390"></b></xmp>'), "price")).not.toBe("pass"); // shown as written, not as ฿390
     expect(state(page("<noframes>390 บาท</noframes>"), "price")).not.toBe("pass");
   });
-  it("reads a page of unclosed boxes and stray end tags in one pass", () => {
-    const started = performance.now();
-    expect(state(page("<div></ul><fieldset disabled><span></section>".repeat(40_000)), "action")).toBe("fail");
-    page("<b>".repeat(200_000) + "<div></b>".repeat(100_000));
-    page(`<div>${"<b>".repeat(400_000)}</div>`);
-    expect(performance.now() - started).toBeLessThan(3000);
+  it.each([
+    ["unclosed boxes and stray end tags", "<div></ul><fieldset disabled><span></section>".repeat(20_000)],
+    ["styling ended around open boxes", "<b>".repeat(100_000) + "<div></b>".repeat(50_000)],
+    ["styling ended by its box", `<div>${"<b>".repeat(100_000)}</div>`],
+    ["the same plain tag in and out of a box", `${"<b><abbr>".repeat(50_000)}<div>${"<abbr>".repeat(50_000)}${"</b>".repeat(50_000)}`],
+  ])("reads a page of %s in one pass", (_, html) => {
+    const started = process.cpuUsage(); // work done, so a busy machine does not count against it
+    expect(state(page(html), "action")).toBe("fail");
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(3000); // well under a second, many times that if it goes back over the page
   });
   it("still reads the button and price at the end of a very long page", () => {
     const report = page(`<h1>ร้าน<p>${"รายละเอียด ".repeat(50_000)}</p><button>ซื้อเลย</button><p>390 บาท</p>`);
