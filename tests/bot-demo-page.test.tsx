@@ -30,6 +30,9 @@ describe("answer bot demo page", () => {
     expect(host.textContent).toContain("ไม่ใช่ร้านจริง");
     expect(host.textContent).toContain("ไม่ถูกส่งออกไป");
   });
+  it("links nowhere else, so it can be sent inside a marketplace chat", () => {
+    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#main"]);
+  });
   it("opens on one answer and one hand-over", () => {
     expect(host.querySelector(".bd-log")!.textContent).toContain("ค่าส่งเริ่มต้น 50 บาท");
     expect(host.querySelectorAll(".bd-wait li")).toHaveLength(1);

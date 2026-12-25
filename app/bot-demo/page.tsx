@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { DashFoot, DashTop, Pill } from "@/components/dashboard-shell";
+import { Pill, TOP_HEIGHT_SCRIPT } from "@/components/dashboard-shell";
 import { HANDOVER, MAX_ANSWER, MAX_ASK, MAX_QA, PERSON, REASON, SAMPLE, TESTS, answer, runTests, type PersonReason, type Qa, type TestResult } from "@/lib/bot-demo";
 
 type Message = { id: number; from: "customer" | "bot"; text: string };
@@ -90,7 +90,11 @@ export default function BotDemo() {
   return (
     <div className="ds">
       <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
-      <DashTop name="ลองบอทตอบแชต" tagline="ร้านสมมติ" />
+      {/* Not DashTop and DashFoot: their links reach our contact page, and this page is sent inside marketplace chats. */}
+      <header className="ds-top">
+        <script dangerouslySetInnerHTML={{ __html: TOP_HEIGHT_SCRIPT }} />
+        <div className="ds-brand">ลองบอทตอบแชต<small>ร้านสมมติ</small></div>
+      </header>
       <main id="main" tabIndex={-1} className="ds-main">
         <div className="ds-head">
           <div>
@@ -181,7 +185,6 @@ export default function BotDemo() {
 
         <p className="ds-note">ร้านและคำตอบในหน้านี้เป็นตัวอย่าง ไม่ใช่ร้านจริง ข้อความที่พิมพ์ประมวลผลในเครื่องของคุณ ไม่ถูกส่งออกไปและไม่ถูกเก็บ ตัวอย่างนี้จับคู่คำถาม ไม่ได้ใช้ AI แต่งคำตอบ</p>
       </main>
-      <DashFoot source="https://github.com/bookchaowalit-website/marketing-seo-analyzer-web" />
     </div>
   );
 }
