@@ -4,7 +4,7 @@ import { STORE_IMAGE, socialCard } from "@/lib/social-card";
 
 const card = socialCard(ORIGIN, STORE_IMAGE);
 const title = "ตรวจร้านออนไลน์ฟรี รู้ว่าต้องแก้อะไรก่อน | Bookchaowalit";
-const description = "ใส่ลิงก์ร้าน รับคะแนนและ 3 เรื่องที่ควรแก้ก่อน ทั้งการค้นเจอบน Google การอ่านของ AI ความพร้อมขาย และการวัดผล ไม่ต้องสมัคร";
+const description = "ใส่ลิงก์ร้าน รับคะแนนและเรื่องที่ควรแก้ก่อน ทั้งการค้นเจอบน Google การอ่านของ AI ความพร้อมขาย และการวัดผล ไม่ต้องสมัคร";
 
 export const metadata: Metadata = {
   title,

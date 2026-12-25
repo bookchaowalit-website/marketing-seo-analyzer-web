@@ -19,13 +19,19 @@ function read(): History {
   }
 }
 
+/** One page is one entry, whichever part of it the link points at. */
+const pageOf = (url: string) => url.split("#")[0];
+
+export const hasScores = (): boolean => Object.keys(read()).length > 0;
+
 /** The scores this page had before, oldest first; then keeps the new one. */
 export function remember(report: StoreReport, now = new Date()): PastScore[] {
   const history = read();
-  const before = history[report.url] ?? [];
-  const rest = Object.entries(history).filter(([url]) => url !== report.url).slice(-(PAGES - 1));
+  const page = pageOf(report.url);
+  const before = history[page] ?? [];
+  const rest = Object.entries(history).filter(([url]) => url !== page).slice(-(PAGES - 1));
   try {
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...rest, [report.url, [...before, { at: now.toISOString(), score: report.score }].slice(-PER_PAGE)]])));
+    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...rest, [page, [...before, { at: now.toISOString(), score: report.score }].slice(-PER_PAGE)]])));
   } catch { /* full or refused: the check still works, only without a past */ }
   return before;
 }

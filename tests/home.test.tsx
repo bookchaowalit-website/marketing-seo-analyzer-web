@@ -88,6 +88,7 @@ describe("SEO check page", () => {
     act(() => { fallback.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); fallback.focus(); });
     expect(select).toHaveBeenCalled();
     await press(button("Reset sample"));
+    expect(document.activeElement).toBe(host.querySelector("input"));
     expect(textarea().value).toBe(SAMPLE);
     expect((host.querySelector("input") as HTMLInputElement).value).toBe("https://bookchaowalit.com");
     expect(host.querySelector(".ds-head")?.textContent).toContain("Sample data");

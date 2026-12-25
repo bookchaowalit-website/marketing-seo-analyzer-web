@@ -65,13 +65,16 @@ describe("store check page", () => {
     const scores = [40, 55];
     vi.stubGlobal("fetch", vi.fn(async () => ({ json: async () => ({ report: { ...sampleReport(), url: "https://myshop.com/", score: scores.shift() } }) })));
     type("myshop.com");
+    expect(button("ลบคะแนนที่จำไว้")).toBeUndefined();
     await submit();
     expect(host.querySelector(".sc-past")).toBeNull();
+    expect(button("ลบคะแนนที่จำไว้")).toBeDefined(); // the first check is already kept, so it can already be deleted
     await submit();
     expect(host.querySelector(".sc-past")?.textContent).toContain("ดีขึ้น 15");
     await press(button("ลบคะแนนที่จำไว้"));
     expect(host.querySelector(".sc-past")).toBeNull();
     expect(localStorage.getItem("store-check-history")).toBeNull();
+    expect(document.activeElement?.textContent).toBe("ลบคะแนนที่จำไว้แล้ว");
   });
   it("leads from the result to the service, its price and a person", async () => {
     await press(button("ดูตัวอย่างผลตรวจเต็ม"));

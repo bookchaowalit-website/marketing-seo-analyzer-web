@@ -53,6 +53,10 @@ describe("past scores", () => {
     expect(compareScore(remember(at(60)), 60)).toContain("ลดลง 2");
     expect(compareScore(remember(at(60)), 60)).toContain("เท่าเดิม");
   });
+  it("counts one page once, whichever part of it the link points at", () => {
+    remember(at(50, "https://shop.example/p#reviews"));
+    expect(remember(at(60, "https://shop.example/p"))).toHaveLength(1);
+  });
   it("keeps a bounded list and can forget it", () => {
     for (let i = 0; i < 30; i += 1) { remember(at(i)); remember(at(i, `https://shop${i}.example/`)); }
     const kept = JSON.parse(localStorage.getItem("store-check-history")!) as Record<string, unknown[]>;

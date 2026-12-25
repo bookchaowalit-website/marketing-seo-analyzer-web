@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DashFoot, DashTop, Pill, Stat } from "@/components/dashboard-shell";
 import { SAMPLE, formatReport, inspect, isBlank, verdict } from "@/lib/seo";
 import { SOURCE } from "@/lib/site";
@@ -10,6 +10,7 @@ const SAMPLE_LABEL = "https://bookchaowalit.com";
 
 export default function Home() {
   const [url, setUrl] = useState(SAMPLE_LABEL);
+  const urlBox = useRef<HTMLInputElement>(null);
   const [html, setHtml] = useState(SAMPLE);
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   const report = useMemo(() => inspect(html), [html]);
@@ -34,6 +35,7 @@ export default function Home() {
     setUrl(SAMPLE_LABEL);
     setHtml(SAMPLE);
     setCopied("idle");
+    urlBox.current?.focus(); // the button that was pressed goes away
   };
 
   return (
@@ -66,7 +68,7 @@ export default function Home() {
             </div>
             <div className="ds-form">
               <label className="ds-field">Page URL (for the report only)
-                <input className="ds-input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" autoComplete="off" />
+                <input ref={urlBox} className="ds-input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" autoComplete="off" />
               </label>
               <label className="ds-field">HTML
                 <textarea className="ds-input" value={html} onChange={(event) => setHtml(event.target.value)} spellCheck={false} />

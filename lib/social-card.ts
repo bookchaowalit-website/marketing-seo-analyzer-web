@@ -1,7 +1,7 @@
 /** Shared 1200x630 social card (public/og.png, made with the `art` CLI card template). The Thai tools have one each. */
 export const OG_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: "SEO Check: Paste an HTML snapshot and read six basic on-page SEO checks." } as const;
 
-export const STORE_IMAGE = { ...OG_IMAGE, url: "/og-store-check.png", alt: "ตรวจร้านออนไลน์ฟรี ใส่ลิงก์ร้าน รับคะแนนและ 3 เรื่องที่ควรแก้ก่อน" } as const;
+export const STORE_IMAGE = { ...OG_IMAGE, url: "/og-store-check.png", alt: "ตรวจร้านออนไลน์ฟรี ใส่ลิงก์ร้าน รับคะแนนและเรื่องที่ควรแก้ก่อน" } as const;
 export const LINE_IMAGE = { ...OG_IMAGE, url: "/og-line-check.png", alt: "เช็กบอท LINE ฟรี ตั้งแต่ 1 ก.พ. 2027 ตอบกลับฟรีเดือนละ 25,000 ข้อความ" } as const;
 type Picture = { url: string; width: number; height: number; alt: string };
 

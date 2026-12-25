@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Pill, type Tone } from "@/components/dashboard-shell";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
 import { CONTACT, serviceLink } from "@/lib/site";
 import { GROUPS, STATE_LABEL, formatStoreReport, storeVerdict, type State, type StoreReport } from "@/lib/store-check";
-import { compareScore, forgetScores, remember } from "@/lib/store-history";
+import { compareScore, forgetScores, hasScores, remember } from "@/lib/store-history";
 import { sampleReport } from "@/lib/store-sample";
 
 const TONE: Record<State, Tone> = { pass: "green", warn: "amber", fail: "red", na: "grey" };
 const meterTone = (score: number) => (score >= 80 ? "green" : score >= 55 ? "amber" : "red");
 const SAMPLE = sampleReport();
+const neverChanges = () => () => {};
 const topOf = (report: StoreReport) => report.top.map((id) => report.items.find((item) => item.id === id)!);
 
 const FAQ = [
-  ["ตรวจทั้งเว็บเลยไหม", "ตรวจทีละหน้า คือหน้าที่คุณใส่ กับไฟล์ robots.txt และ sitemap ของเว็บนั้น แนะนำให้ตรวจหน้าแรกก่อน แล้วตามด้วยหน้าสินค้าที่ขายดีที่สุด"],
+  ["ตรวจทั้งเว็บเลยไหม", "ตรวจทีละหน้า คือหน้าที่คุณใส่ กับไฟล์ robots.txt และดูว่าเว็บบอกที่อยู่ sitemap ไว้ไหม แนะนำให้ตรวจหน้าแรกก่อน แล้วตามด้วยหน้าสินค้าที่ขายดีที่สุด"],
   ["ร้านใน Shopee หรือ Lazada ตรวจได้ไหม", "ลองใส่ลิงก์ได้ แต่เว็บใหญ่บางแห่งไม่ให้ระบบภายนอกเปิดหน้า ถ้าเข้าไม่ได้ หน้านี้จะบอกตรง ๆ และไม่ให้คะแนน เครื่องมือนี้เหมาะกับร้านที่มีเว็บของตัวเอง"],
   ["ต้องให้รหัสผ่านหรือข้อมูลร้านไหม", "ไม่ต้อง ระบบเห็นเท่าที่ลูกค้าทั่วไปเห็น"],
   ["แก้แล้วคะแนนยังเท่าเดิม", "เว็บอาจยังส่งหน้าเก่าที่เก็บไว้ ลองล้างแคชของเว็บหรือรอสักครู่แล้วตรวจใหม่ คะแนนครั้งก่อนจะขึ้นเทียบให้ในเบราว์เซอร์เดิม"],
@@ -27,16 +28,24 @@ export default function StoreCheck() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ report: StoreReport; sample: boolean; past: string } | null>(null);
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const [forgotten, setForgotten] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const cleared = useRef<HTMLSpanElement>(null);
+  // Read again on every render: a check or a delete always renders.
+  const kept = useSyncExternalStore(neverChanges, hasScores, () => false);
 
   // The result appears below the form: move there, so phone and screen-reader users notice it.
   useEffect(() => {
     if (result) heading.current?.focus();
   }, [result]);
+  useEffect(() => {
+    if (forgotten) cleared.current?.focus();
+  }, [forgotten]);
 
   const show = (report: StoreReport, sample: boolean) => {
     setCopied("idle");
     setError("");
+    setForgotten(false);
     setResult({ report, sample, past: sample ? "" : compareScore(remember(report), report.score) });
   };
   const submit = async (event: FormEvent) => {
@@ -89,7 +98,7 @@ export default function StoreCheck() {
           {error ? <p id="check-error" className="sc-error" role="alert">{error}</p> : null}
         </section>
 
-        {result ? <Result {...result} heading={heading} copied={copied} onCopy={copy} /> : (
+        {result ? <Result {...result} past={forgotten ? "" : result.past} heading={heading} copied={copied} onCopy={copy} /> : (
           <div className="ds-grid">
             <section className="ds-panel" aria-labelledby="sample-heading">
               <div className="ds-panel-head"><div><h2 id="sample-heading">คุณจะได้ผลแบบนี้</h2><p>ร้านตัวอย่าง ไม่ใช่ร้านจริง</p></div></div>
@@ -115,7 +124,9 @@ export default function StoreCheck() {
           </div>
         </section>
 
-        <p className="ds-note">ระบบเปิดดูเฉพาะหน้าที่คุณใส่ กับไฟล์ robots.txt และ sitemap ของเว็บนั้น เราไม่เก็บผลตรวจ คะแนนครั้งก่อนจำไว้ในเบราว์เซอร์นี้เท่านั้น คะแนนมาจากโค้ดที่เว็บส่งมาเท่านั้น ส่วนที่โหลดทีหลังอาจมองไม่เห็น และไม่ใช่การรับประกันอันดับหรือยอดขาย</p>
+        <p className="ds-note">ระบบเปิดดูเฉพาะหน้าที่คุณใส่ กับไฟล์ robots.txt และหา sitemap ของเว็บนั้น เราไม่เก็บผลตรวจ คะแนนครั้งก่อนจำไว้ในเบราว์เซอร์นี้เท่านั้น คะแนนมาจากโค้ดที่เว็บส่งมาเท่านั้น ส่วนที่โหลดทีหลังอาจมองไม่เห็น และไม่ใช่การรับประกันอันดับหรือยอดขาย</p>
+        {forgotten ? <p className="ds-note sc-noprint"><span ref={cleared} tabIndex={-1}>ลบคะแนนที่จำไว้แล้ว</span></p>
+          : kept ? <p className="sc-noprint"><button type="button" className="ds-plain sc-flush" onClick={() => { forgetScores(); setForgotten(true); }}>ลบคะแนนที่จำไว้</button></p> : null}
       </main>
       <ThaiFoot />
     </div>
@@ -125,7 +136,6 @@ export default function StoreCheck() {
 function Result({ report, sample, past, heading, copied, onCopy }: { report: StoreReport; sample: boolean; past: string; heading: React.RefObject<HTMLHeadingElement | null>; copied: "idle" | "done" | "failed"; onCopy: (text: string) => void }) {
   const text = formatStoreReport(report, sample);
   const top = topOf(report);
-  const [forgotten, setForgotten] = useState(false);
   return (
     <div className="sc-result">
       <div className="ds-grid">
@@ -135,7 +145,7 @@ function Result({ report, sample, past, heading, copied, onCopy }: { report: Sto
             <div>
               <h2 id="score-heading" ref={heading} tabIndex={-1}>{storeVerdict(report.score)}</h2>
               <p>{report.url} {sample ? <Pill tone="grey">ร้านตัวอย่าง</Pill> : null}</p>
-              {past && !forgotten ? <p className="sc-past">{past} <button type="button" className="ds-plain sc-noprint" onClick={() => { forgetScores(); setForgotten(true); }}>ลบคะแนนที่จำไว้</button></p> : null}
+              {past ? <p className="sc-past">{past}</p> : null}
               {report.truncated ? <p>หน้านี้ใหญ่มาก จึงตรวจเฉพาะ 2 MB แรก</p> : null}
             </div>
           </div>
