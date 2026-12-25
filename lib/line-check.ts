@@ -1,6 +1,9 @@
 // LINE's Reply API price rules from 1 February 2027 (2570), as announced for Thailand on 9 November 2026. When LINE
 // changes the announcement, change these figures, CHECKED_ON and the tests together.
 export const SOURCE_URL = "https://lineforbusiness.com/th/news/20261030-WJF";
+/** Registration opened with this second announcement, on 21 December 2026. */
+export const REGISTER_NEWS_URL = "https://lineforbusiness.com/th/news/20261221";
+export const REGISTER_URL = "https://lin.ee/PAVvHiq";
 export const CHECKED_ON = "25 ธ.ค. 2026";
 export const FREE_MESSAGES = 25_000;
 export const UNLIMITED_BAHT = 5_000;
@@ -57,19 +60,29 @@ export type LineResult = {
   /** Messages a month to cut before the free part is enough (0 when it already is). */
   excess: number;
   bad: FieldId[];
+  /** Empty fields of a half-filled set: counting them as 0 would make the month look free. */
+  missing: FieldId[];
+  /** False for a known monthly total, which does not say how much of it is groups. */
+  split: boolean;
 };
+
+/** Fields that only mean something together. */
+const SETS: Record<Mode, FieldId[][]> = { known: [["known"]], estimate: [["people", "replies"], ["groups", "members", "groupReplies"]] };
 
 export function checkLine({ uses, mode, values }: Answers): LineResult {
   const bad = fieldsOf(mode).filter((id) => toCount(values[id]) === null);
+  const filled = (id: FieldId) => values[id].trim() !== "";
+  const started = SETS[mode].filter((set) => set.some(filled));
+  const missing = started.flat().filter((id) => !filled(id));
   const count = (id: FieldId) => toCount(values[id]) ?? 0;
   // LINE counts recipients: one per reply in a private chat, every member per reply in a group.
   const direct = mode === "known" ? count("known") : count("people") * count("replies") * DAYS;
   const group = mode === "known" ? 0 : count("groups") * count("members") * count("groupReplies") * DAYS;
   const total = direct + group;
-  const base = { direct, group, total, baht: 0, excess: 0, bad };
+  const base = { direct, group, total, baht: 0, excess: 0, bad, missing, split: mode === "estimate" };
   const affected = USES.some((use) => use.affected && uses.includes(use.id));
   if (uses.length && !affected) return { ...base, direct: 0, group: 0, total: 0, verdict: "none" };
-  if (!affected || bad.length || !total) return { ...base, verdict: "ask" };
+  if (!affected || bad.length || missing.length || !started.length) return { ...base, verdict: "ask" };
   if (total > FREE_MESSAGES) return { ...base, verdict: "over", baht: UNLIMITED_BAHT, excess: total - FREE_MESSAGES };
   return { ...base, verdict: total > NEAR_MESSAGES ? "near" : "free" };
 }
@@ -83,7 +96,9 @@ export const TITLE: Record<Verdict, string> = {
 };
 
 const n = (value: number) => value.toLocaleString("en-US");
-const REGISTER = "ลงทะเบียนใช้ Reply API ตามขั้นตอนของ LINE ถ้ามีเอเจนซีดูแลบัญชีอยู่ ให้ติดต่อเอเจนซีนั้น";
+const REGISTER = "ลงทะเบียนใช้ Reply API กับ LINE แต่เนิ่น ๆ เพราะต้องรอตรวจ อยู่ในส่วนฟรีไม่ต้องซื้อแพ็กเกจ ถ้ามีเอเจนซีดูแลบัญชีอยู่ ให้ติดต่อเอเจนซีนั้น";
+/** The figures only hold for bots that answer with the Reply API; the visitor often does not know which one theirs uses. */
+export const ASSUMES = "คิดจากบอทที่ตอบด้วย Reply API ถ้าบอทส่งแบบ Push API ข้อความจะไปนับในโควตาแพ็กเกจ LINE OA แทน ไม่แน่ใจให้ถามคนทำบอท";
 const MEASURE = "ดูตัวเลขจริงใน LINE OA Manager เมนู Insight แล้วเลือก Message";
 
 /** What to do next, most useful first. */
@@ -105,7 +120,8 @@ export function steps(result: LineResult): string[] {
 
 export function formatLineReport(result: LineResult, sample: boolean): string {
   const lines = [`ผลเช็ก Reply API ของ LINE${sample ? " (ตัวอย่าง)" : ""}`, TITLE[result.verdict]];
-  if (result.total) lines.push(`ข้อความต่อเดือน: ${n(result.total)} (แชทส่วนตัว ${n(result.direct)}, กลุ่ม ${n(result.group)})`, `ค่าใช้จ่ายที่คาด: ${n(result.baht)} บาทต่อเดือน`);
-  lines.push(...steps(result).map((step, index) => `${index + 1}. ${step}`), `ที่มา: ${SOURCE_URL} (ตรวจเมื่อ ${CHECKED_ON})`);
+  const answered = result.verdict !== "ask" && result.verdict !== "none";
+  if (answered) lines.push(`ข้อความต่อเดือน: ${n(result.total)}${result.split ? ` (แชทส่วนตัว ${n(result.direct)}, กลุ่ม ${n(result.group)})` : ""}`, `ค่าใช้จ่ายที่คาด: ${n(result.baht)} บาทต่อเดือน`, ASSUMES);
+  lines.push(...steps(result).map((step, index) => `${index + 1}. ${step}`), ...(answered ? [`ลงทะเบียนกับ LINE: ${REGISTER_URL}`] : []), `ที่มา: ${SOURCE_URL} (ตรวจเมื่อ ${CHECKED_ON})`);
   return lines.join("\n");
 }

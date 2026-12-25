@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { DashFoot, DashTop, Pill, Segmented, Stat, type Tone } from "@/components/dashboard-shell";
-import { CHECKED_ON, DAYS, EMPTY, FIELDS, FREE_MESSAGES, MAX_COUNT, SAMPLE, SOURCE_URL, TITLE, UNLIMITED_BAHT, USES, checkLine, formatLineReport, steps, type Answers, type FieldId, type Mode, type UseId, type Verdict } from "@/lib/line-check";
+import { ASSUMES, CHECKED_ON, DAYS, EMPTY, FIELDS, FREE_MESSAGES, MAX_COUNT, REGISTER_NEWS_URL, REGISTER_URL, SAMPLE, SOURCE_URL, TITLE, UNLIMITED_BAHT, USES, checkLine, fieldsOf, formatLineReport, steps, type Answers, type FieldId, type Mode, type UseId, type Verdict } from "@/lib/line-check";
 
 const BADGE: Record<Verdict, { tone: Tone; label: string } | null> = {
   ask: null,
@@ -16,16 +16,19 @@ const n = (value: number) => value.toLocaleString("en-US");
 
 export default function LineCheck() {
   const [answers, setAnswers] = useState<Answers>(SAMPLE);
-  const [sample, setSample] = useState(true);
+  /** Fields the visitor has not changed since the sample was loaded. */
+  const [untouched, setUntouched] = useState<FieldId[]>(fieldsOf(SAMPLE.mode));
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  // Still a sample while one of its figures is part of the result.
+  const sample = fieldsOf(answers.mode).some((id) => untouched.includes(id) && answers.values[id] !== "");
   const result = checkLine(answers);
   const badge = BADGE[result.verdict];
   const counted = badge !== null && result.verdict !== "none";
   const text = formatLineReport(result, sample);
 
-  const change = (next: Answers, isSample = false) => {
+  const change = (next: Answers, stillSample = untouched) => {
     setAnswers(next);
-    setSample(isSample);
+    setUntouched(stillSample);
     setCopied("idle");
   };
   const toggle = (id: UseId) => change({ ...answers, uses: answers.uses.includes(id) ? answers.uses.filter((use) => use !== id) : [...answers.uses, id] });
@@ -41,7 +44,7 @@ export default function LineCheck() {
     const bad = result.bad.includes(id);
     return (
       <label key={id} className="ds-field">{FIELDS[id]}
-        <input className="ds-input" name={id} inputMode="numeric" autoComplete="off" maxLength={12} value={answers.values[id]} onChange={(event) => change({ ...answers, values: { ...answers.values, [id]: event.target.value } })} placeholder="0" aria-invalid={bad || undefined} aria-describedby={bad ? "number-error" : undefined} />
+        <input className="ds-input" name={id} inputMode="numeric" autoComplete="off" maxLength={12} value={answers.values[id]} onChange={(event) => change({ ...answers, values: { ...answers.values, [id]: event.target.value } }, untouched.filter((item) => item !== id))} placeholder="0" aria-invalid={bad || undefined} aria-describedby={bad ? "number-error" : undefined} />
       </label>
     );
   };
@@ -62,7 +65,7 @@ export default function LineCheck() {
           <section className="ds-panel lc-form" aria-labelledby="form-heading">
             <div className="ds-panel-head">
               <h2 id="form-heading">ร้านคุณใช้อย่างไร {sample ? <Pill tone="grey">ตัวเลขตัวอย่าง</Pill> : null}</h2>
-              <button type="button" className="ds-plain" onClick={() => (sample ? change(EMPTY) : change(SAMPLE, true))}>{sample ? "ล้างแล้วใส่ของร้านคุณ" : "ดูตัวอย่าง"}</button>
+              <button type="button" className="ds-plain" onClick={() => (sample ? change(EMPTY, []) : change(SAMPLE, fieldsOf(SAMPLE.mode)))}>{sample ? "ล้างแล้วใส่ของร้านคุณ" : "ดูตัวอย่าง"}</button>
             </div>
             <fieldset className="lc-set">
               <legend>1. อะไรตอบลูกค้าใน LINE ของคุณ</legend>
@@ -84,6 +87,7 @@ export default function LineCheck() {
                 </div>
               )}
               {result.bad.length ? <p id="number-error" className="sc-error" role="alert">ใส่เป็นจำนวนเต็ม ไม่เกิน {n(MAX_COUNT)} เช่น 1200</p> : null}
+              <p className="lc-missing" role="status">{result.missing.length ? `ใส่ให้ครบก่อน: ${result.missing.map((id) => FIELDS[id]).join(", ")}` : ""}</p>
             </fieldset>
             {/* On a phone the result sits below this form: jump (and move focus) down to it. */}
             <a className="ds-plain" href="#result-heading">ดูผล</a>
@@ -94,7 +98,7 @@ export default function LineCheck() {
               <h2 id="result-heading" tabIndex={-1}>{TITLE[result.verdict]}</h2>
               {badge ? <Pill tone={badge.tone}>{badge.label}</Pill> : null}
             </div>
-            <p className="ds-sr" role="status">{TITLE[result.verdict]}</p>
+            <p className="ds-sr" role="status">{TITLE[result.verdict]}{counted ? ` ${n(result.total)} ข้อความต่อเดือน ค่าใช้จ่าย ${n(result.baht)} บาท` : ""}</p>
             {counted ? (
               <ul className="ds-stats" aria-label="สรุปต่อเดือน">
                 <Stat label="ข้อความต่อเดือน" value={n(result.total)} note={answers.mode === "known" ? "ตามที่ใส่" : `แชทส่วนตัว ${n(result.direct)} กลุ่ม ${n(result.group)}`} />
@@ -103,9 +107,11 @@ export default function LineCheck() {
             ) : null}
             {badge ? (
               <>
+                {counted ? <p className="ds-note lc-assumes">{ASSUMES}</p> : null}
                 <ol className="sc-top" aria-label="สิ่งที่ควรทำ" style={{ marginTop: 20 }}>{steps(result).map((step) => <li key={step}><span>{step}</span></li>)}</ol>
                 <div className="ds-actions sc-noprint" style={{ marginTop: 20 }}>
                   <button type="button" className="ds-button" onClick={copy}>{copied === "done" ? "คัดลอกแล้ว" : "คัดลอกผล"}</button>
+                  {counted ? <a className="sc-link" href={REGISTER_URL}>ลงทะเบียนกับ LINE</a> : null}
                   <span className="ds-sr" role="status">{copied === "done" ? "คัดลอกผลแล้ว" : ""}</span>
                 </div>
                 {copied === "failed" ? <label className="ds-field" style={{ marginTop: 12 }}>คัดลอกให้ไม่ได้ เลือกข้อความแล้วคัดลอกเอง<textarea className="ds-input" readOnly value={text} /></label> : null}
@@ -122,9 +128,9 @@ export default function LineCheck() {
             <li>ตอบในแชทส่วนตัว 1 ครั้ง นับ 1 ข้อความ</li>
             <li>ตอบในกลุ่ม 1 ครั้ง นับเท่าจำนวนสมาชิก กลุ่ม 10 คน ตอบ 3 ครั้ง นับ 30 ข้อความ</li>
             <li>เกิน {n(FREE_MESSAGES)} ข้อความ ใช้แพ็กเกจไม่จำกัด {n(UNLIMITED_BAHT)} บาทต่อเดือน</li>
-            <li>ผู้ที่ใช้ Reply API ต้องลงทะเบียนทุกราย แม้อยู่ในส่วนฟรี ณ วันที่ตรวจ LINE ยังไม่ประกาศลิงก์ลงทะเบียน</li>
+            <li>ผู้ที่ใช้ Reply API ต้องลงทะเบียนทุกราย แม้อยู่ในส่วนฟรี LINE เปิดให้ลงทะเบียนแล้วเมื่อ 21 ธ.ค. 2026</li>
           </ul>
-          <p className="ds-note"><a href={SOURCE_URL}>อ่านประกาศของ LINE</a>ตรวจล่าสุด {CHECKED_ON}</p>
+          <p className="ds-note"><a href={SOURCE_URL}>ประกาศราคาของ LINE</a><a href={REGISTER_NEWS_URL}>ขั้นตอนลงทะเบียน</a>ตรวจล่าสุด {CHECKED_ON}</p>
         </section>
 
         <section className="ds-panel sc-noprint" aria-labelledby="help-heading">

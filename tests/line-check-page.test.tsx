@@ -46,6 +46,20 @@ describe("LINE bot check page", () => {
     await press(host.querySelector('input[value="manager"]')!);
     expect(heading()).toContain("ไม่กระทบ");
   });
+  it("stays marked as a sample until every sample figure is replaced", async () => {
+    await press(host.querySelector('input[value="center"]')!);
+    type("people", "50");
+    expect(host.textContent).toContain("ตัวเลขตัวอย่าง");
+    for (const [name, value] of [["replies", "2"], ["groups", "0"], ["members", "0"], ["groupReplies", "0"]]) type(name, value);
+    expect(host.textContent).not.toContain("ตัวเลขตัวอย่าง");
+    expect(host.textContent).toContain("3,100");
+  });
+  it("names the field that is still empty and links to LINE's registration", () => {
+    expect(host.querySelector('a[href="https://lin.ee/PAVvHiq"]')).not.toBeNull();
+    type("members", "");
+    expect(host.querySelector(".lc-missing")?.textContent).toContain("สมาชิกต่อกลุ่ม");
+    expect(heading()).toContain("ตอบสองข้อนี้");
+  });
   it("explains a number it cannot read", () => {
     type("people", "-5");
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("จำนวนเต็ม");

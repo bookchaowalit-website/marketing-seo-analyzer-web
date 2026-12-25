@@ -28,6 +28,12 @@ describe("checkLine", () => {
     expect(checkLine(known("")).verdict).toBe("ask");
     expect(checkLine(known("abc"))).toMatchObject({ verdict: "ask", bad: ["known"] });
   });
+  it("asks for the rest of a half-filled set instead of counting it as 0", () => {
+    const values = { ...EMPTY.values, people: "100", replies: "3", groups: "10", groupReplies: "50" };
+    expect(checkLine({ uses: ["bot"], mode: "estimate", values })).toMatchObject({ verdict: "ask", missing: ["members"] });
+    expect(checkLine({ uses: ["bot"], mode: "estimate", values: { ...values, members: "20" } })).toMatchObject({ verdict: "over", missing: [] });
+  });
+  it("takes 0 as an answer", () => expect(checkLine(known("0"))).toMatchObject({ verdict: "free", total: 0, baht: 0 }));
   it("ignores a bad value in the fields that are not shown", () => {
     expect(checkLine({ ...known("100"), values: { ...EMPTY.values, known: "100", people: "x" } })).toMatchObject({ verdict: "free", bad: [] });
   });
@@ -45,6 +51,12 @@ describe("advice and report", () => {
   it("always tells a Reply API user to register", () => {
     for (const count of ["10", "24000", "30000"]) expect(steps(checkLine(known(count))).join()).toContain("ลงทะเบียน");
     expect(steps(checkLine(EMPTY))).toEqual([]);
+  });
+  it("does not call a known total private chats, and says what the figures assume", () => {
+    const report = formatLineReport(checkLine(known("30000")), false);
+    expect(report).toContain("ข้อความต่อเดือน: 30,000\n");
+    expect(report).toContain("Push API");
+    expect(report).toContain("https://lin.ee/PAVvHiq");
   });
   it("marks a sample and gives the source", () => {
     expect(formatLineReport(checkLine(SAMPLE), true)).toContain("(ตัวอย่าง)");
