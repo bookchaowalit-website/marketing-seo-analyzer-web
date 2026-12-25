@@ -76,11 +76,11 @@ describe("store check page", () => {
     expect(localStorage.getItem("store-check-history")).toBeNull();
     expect(document.activeElement?.textContent).toBe("ลบคะแนนที่จำไว้แล้ว");
   });
-  it("leads from the result to a person", async () => {
+  it("leads from the result to the service, its price and a person", async () => {
     await press(button("ดูตัวอย่างผลตรวจเต็ม"));
     expect(localStorage.getItem("store-check-history")).toBeNull();
     const links = [...host.querySelectorAll('[aria-labelledby="help-heading"] a')].map((link) => link.getAttribute("href"));
-    expect(links).toEqual(["https://bookchaowalit.com/th/contact"]);
+    expect(links).toEqual(["https://bookchaowalit.com/th/services?utm_source=store-check&utm_medium=result#seo", "https://bookchaowalit.com/th/contact"]);
     const print = vi.fn();
     vi.stubGlobal("print", print);
     await press(button("พิมพ์หรือบันทึก PDF"));

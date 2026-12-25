@@ -9,6 +9,7 @@ import ThaiLayout from "@/app/(th)/layout";
 import { metadata as line } from "@/app/(th)/line-check/layout";
 import NotFound from "@/app/global-not-found";
 import { metadata as store } from "@/app/(th)/store-check/layout";
+import { serviceLink } from "@/lib/site";
 import { compareScore, forgetScores, remember } from "@/lib/store-history";
 import { sampleReport } from "@/lib/store-sample";
 
@@ -35,6 +36,10 @@ describe("language and address of each page", () => {
     expect(html).toContain("ไม่พบหน้านี้");
     for (const path of ["/store-check", "/line-check", "/"]) expect(html).toContain(`href="${path}"`);
     expect(html).not.toMatch(/More projects|Source<|Page not found/);
+  });
+  it("tells the service page which tool sent the visitor, and nothing else", () => {
+    const link = new URL(serviceLink("store-check", "seo"));
+    expect([link.pathname, link.hash, [...link.searchParams.keys()]]).toEqual(["/th/services", "#seo", ["utm_source", "utm_medium"]]);
   });
 });
 
