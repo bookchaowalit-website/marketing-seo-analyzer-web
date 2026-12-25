@@ -25,6 +25,7 @@ describe("pages to check next", () => {
   });
   it("sees that /products/index.html is the list, not a product", () => {
     expect(pick(["/products/index.html", "/products/widget", "/a", "/b", "/c"])).toEqual(["/products/widget", "/products/index.html", "/a", "/b"].map((path) => `https://shop.test${path}`));
+    expect(pick(["/a", "/b", "/c", "/d", "/products/index.php?product_id=42"])[0]).toBe("https://shop.test/products/index.php?product_id=42");
   });
   it("reads Thai addresses", () => {
     expect(pick(["/ข่าว", "/สินค้า/แก้ว", "/ติดต่อเรา"]).map(pageName)).toEqual(["/สินค้า/แก้ว", "/ติดต่อเรา", "/ข่าว"]);

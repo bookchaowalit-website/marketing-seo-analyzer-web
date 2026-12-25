@@ -60,7 +60,7 @@ export function pickPages(anchors: { href: string; download?: true }[], from: st
     if (!isPage(link)) continue;
     seen.add(link.href);
     const key = sameAs(link);
-    const place = readable(key.split("?")[0]);
+    const place = readable(link.search ? link.pathname : key); // "/products/index.php" is a list, "/products/index.php?id=4" a product
     found.push({ url: link.href, key, rule: link.pathname + link.search, kind: KINDS.findIndex((kind) => kind.test(place)) }); // the first kind that fits is the page's only one
   }
   const looked = new Map<string, boolean>();
