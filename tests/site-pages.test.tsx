@@ -37,9 +37,9 @@ describe("pages to check next", () => {
   });
   it("leaves out links that save a file, and addresses that are too long", () => {
     expect(pickPages([{ href: "/price-list", download: true }, { href: "/ok" }], "https://shop.test/", OPEN)).toEqual(["https://shop.test/ok"]);
-    const started = performance.now();
+    const started = process.cpuUsage();
     expect(pickPages(Array.from({ length: 2000 }, () => ({ href: "x" })), `https://shop.test/${"/".repeat(100_000)}`, OPEN)).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(3000);
   });
   it("starts from the page's own <base>, on this shop only", () => {
     const more = (base: string) => checkStore({ url: "https://shop.test/th/", html: `<base href="${base}"><base href="/no/"><a href="a">x</a><a href="b.pdf" download>y</a>`, bytes: 9, truncated: false, ms: 1, xRobots: "", robots: OPEN, sitemap: "found" }).more;
@@ -51,6 +51,7 @@ describe("pages to check next", () => {
     expect(pick(["/a", "/b"], undefined, parseRobots("User-agent: *\nDisallow: /a"))).toEqual(["https://shop.test/b"]);
     expect(pick(["/a"], undefined, parseRobots("User-agent: StoreCheck\nDisallow: /"))).toEqual([]);
     expect(pick(["/a"], undefined, null)).toEqual([]);
+    expect(pick(["/a"], undefined, { ...OPEN, partial: true })).toEqual([]);
     expect(pick(["/product/1", "/product/2"], undefined, parseRobots("User-agent: *\nDisallow: /product/1"))).toEqual(["https://shop.test/product/2"]);
   });
   it("holds only so many links against a huge robots.txt", () => {
@@ -77,12 +78,15 @@ describe("problems on several pages", () => {
   it("does not count a page twice, nor one that was read in part", () => {
     const first = report("https://shop.test/", 50);
     const results = eachOnce(first, [
-      { url: "https://shop.test/home", report: report("https://shop.test/index.html", 50) },
+      { url: "https://shop.test/home", report: report("https://shop.test/#top", 50) },
       { url: "https://shop.test/a", report: report("https://shop.test/b", 61) },
-      { url: "https://shop.test/b", report: report("https://shop.test/b/", 61) },
+      { url: "https://shop.test/b", report: report("https://shop.test/b", 61) },
       { url: "https://shop.test/c", error: "x" },
     ]);
-    expect(results.map(({ url, same, error }) => [url, same ?? error ?? "scored"])).toEqual([["https://shop.test/home", true], ["https://shop.test/b", "scored"], ["https://shop.test/b", true], ["https://shop.test/c", "x"]]);
+    expect(results.map(({ url, same, error }) => [url, same ?? error ?? "scored"])).toEqual([["https://shop.test/home", true], ["https://shop.test/a", "scored"], ["https://shop.test/b", true], ["https://shop.test/c", "x"]]);
+    expect(eachOnce(first, results)).toEqual(results); // a retry keeps what is known
+    expect(formatSite(first, results)).toContain("- /b: 61/100");
+    expect(eachOnce(first, [{ url: "https://shop.test/offers/", report: report("https://shop.test/offers/", 1) }, { url: "https://shop.test/offers/home.php", report: report("https://shop.test/offers/home.php", 2) }]).every((page) => page.report)).toBe(true);
     expect(formatSite(first, results)).toContain("- /home: ลิงก์นี้พาไปหน้าที่ตรวจแล้ว");
     expect(repeatedProblems([first, { ...first, truncated: true }])).toEqual([]);
     expect(formatSite(first, [{ url: first.url, report: { ...first, truncated: true } }])).toContain("ตรวจเฉพาะ 2 MB แรก");

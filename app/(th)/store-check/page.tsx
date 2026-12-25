@@ -249,7 +249,7 @@ function MorePages({ report, site, onDone }: { report: StoreReport; site: PageRe
       <ul className="ds-rows">
         {(site ?? urls.map((url): PageResult => ({ url }))).map((page) => (
           <li key={page.url} className="ds-row">
-            <span className="ds-row-name">{pageName(page.url)}</span>
+            <span className="ds-row-name">{pageName(page.report?.url ?? page.url)}</span>
             {page.report ? <span className="ds-row-detail">{page.report.top.length ? `ยังไม่ผ่าน: ${topOf(page.report)[0].name}` : "ไม่พบเรื่องที่ต้องแก้"}{page.report.truncated ? " · ตรวจเฉพาะ 2 MB แรก" : ""}</span> : page.error || page.same ? <span className="ds-row-detail">{page.error ?? SAME_PAGE}</span> : null}
             {page.report ? <span className="ds-row-value"><Pill tone={meterTone(page.report.score)}>{page.report.score} / 100</Pill></span> : page.error ? <span className="ds-row-value"><Pill tone="grey">ไม่มีคะแนน</Pill></span> : null}
           </li>

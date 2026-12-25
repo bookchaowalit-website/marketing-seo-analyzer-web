@@ -6,7 +6,7 @@ export const MAX_MORE = 4;
 /** Both the page and its robots.txt come from a stranger: at most this many links are held against the rules. */
 const MAX_LOOKS = 50;
 /** The name our own crawler answers to in robots.txt; see USER_AGENT in safe-fetch. */
-export const CRAWLER = "StoreCheck";
+const CRAWLER = "StoreCheck";
 
 /** Files, and pages that are a step or a tool rather than something to read. Opening a link must never change anything. */
 const NOT_A_PAGE = /\.(?:pdf|jpe?g|png|gif|webp|avif|svg|ico|zip|rar|docx?|xlsx?|pptx?|csv|mp[34]|mov|xml|json|txt|css|js)$/i;
@@ -30,18 +30,23 @@ const readable = (text: string) => {
   }
 };
 
-/** "/" and "/index.html" are one page, and so are "/shop" and "/shop/". */
+/** For picking only: "/" and "/index.html" are nearly always one page, and so are "/shop" and "/shop/". */
 const sameAs = (url: URL) => {
-  const path = url.pathname.replace(/\/(?:index|default|home)\.(?:html?|php|aspx?)$/i, "/");
+  const path = url.pathname.replace(/\/(?:index|default)\.(?:html?|php|aspx?)$/i, "/");
   return (path.endsWith("/") ? path.slice(0, -1) : path) + url.search;
 };
 
 /** A question mark can carry a step too: "?add-to-cart=5", or "?route=account/logout". */
 const isStep = (url: URL) => NOT_TO_OPEN.test(readable(url.pathname)) || [...url.searchParams].some(([key, value]) => ACTION.test(key) || NOT_TO_OPEN.test(value));
 
+const isPage = (url: URL) => !NOT_A_PAGE.test(readable(url.pathname)) && !isStep(url);
+
+/** May we open this page of our own accord? Asked again for every redirect, which can lead to a cart or a sign-in page. */
+export const mayRead = (url: URL, robots: Robots | null) => robots !== null && !robots.partial && isPage(url) && isAllowed(robots, CRAWLER, url.pathname + url.search);
+
 /** Nothing is offered when robots.txt could not be read: these pages are our pick, not a link that the visitor typed. */
 export function pickPages(anchors: { href: string; download?: true }[], from: string, robots: Robots | null, baseHref?: string): string[] {
-  if (!robots) return [];
+  if (!robots || robots.partial) return [];
   const page = new URL(from);
   const base = baseHref && URL.canParse(baseHref, page) ? new URL(baseHref, page) : page;
   const seen = new Set([sameAs(page)]);
@@ -53,7 +58,7 @@ export function pickPages(anchors: { href: string; download?: true }[], from: st
     if (link.href.length > MAX_ADDRESS * 3) continue; // Thai letters grow when written as %XX
     const path = readable(link.pathname);
     if (link.origin !== page.origin || link.username || link.password || seen.has(sameAs(link))) continue;
-    if (NOT_A_PAGE.test(path) || isStep(link)) continue;
+    if (!isPage(link)) continue;
     seen.add(sameAs(link));
     found.push({ url: link.href, rule: link.pathname + link.search, kind: KINDS.findIndex((kind) => kind.test(path)) }); // the first kind that fits is the page's only one
   }
@@ -93,17 +98,20 @@ export function repeatedProblems(reports: StoreReport[]): Repeated[] {
   return [...found.values()].filter(({ pages }) => pages > 1).sort((a, b) => b.pages - a.pages || b.item.weight - a.item.weight);
 }
 
+/** `url` is the link that was asked for; the report names the page it led to. */
 export type PageResult = { url: string; report?: StoreReport; error?: string; /** Led to a page that was already checked. */ same?: true };
 
-/** Names every result by the page that was really read, and counts a page that several links lead to once. */
+const withoutHash = (url: string) => url.split("#")[0];
+
+/** Counts a page that several links lead to once. */
 export function eachOnce(first: StoreReport, results: PageResult[]): PageResult[] {
-  const seen = new Set([sameAs(new URL(first.url))]);
-  return results.map(({ url, report, error }) => {
-    if (!report) return { url, error };
-    const page = sameAs(new URL(report.url));
-    if (seen.has(page)) return { url, same: true };
+  const seen = new Set([withoutHash(first.url)]);
+  return results.map((result) => {
+    if (!result.report) return result;
+    const page = withoutHash(result.report.url);
+    if (seen.has(page)) return { url: result.url, same: true };
     seen.add(page);
-    return { url: report.url, report };
+    return result;
   });
 }
 
@@ -117,7 +125,7 @@ export function formatSite(first: StoreReport, more: PageResult[]): string {
     "",
     "",
     `หน้าอื่นในเว็บเดียวกัน (${more.length} หน้า)`,
-    ...more.map(({ url, report, error }) => `- ${pageName(url)}: ${report ? `${report.score}/100${report.truncated ? " (ตรวจเฉพาะ 2 MB แรก)" : ""}` : (error ?? SAME_PAGE)}`),
+    ...more.map(({ url, report, error }) => `- ${pageName(report?.url ?? url)}: ${report ? `${report.score}/100${report.truncated ? " (ตรวจเฉพาะ 2 MB แรก)" : ""}` : (error ?? SAME_PAGE)}`),
     ...(repeated.length ? ["", "เรื่องที่เจอซ้ำหลายหน้า", ...repeated.map(({ item, pages }) => `- ${item.name} (${pages} จาก ${wholePages(checked).length} หน้า)\n  วิธีแก้: ${item.fix}`)] : []),
   ].join("\n");
 }

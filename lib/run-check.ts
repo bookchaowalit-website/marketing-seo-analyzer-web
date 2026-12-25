@@ -1,6 +1,6 @@
-import { isAllowed, parseRobots, type Robots } from "@/lib/robots";
+import { parseRobots, type Robots } from "@/lib/robots";
 import { PUBLIC_ONLY, SafeFetchError, parseTarget, safeFetch, type Policy } from "@/lib/safe-fetch";
-import { CRAWLER } from "@/lib/site-pages";
+import { mayRead } from "@/lib/site-pages";
 import { checkStore, type PageInput, type StoreReport } from "@/lib/store-check";
 
 export type CheckProblem = "bad-url" | "unreachable" | "timeout" | "refused" | "not-found" | "not-html" | "off-limits";
@@ -22,7 +22,7 @@ async function readRobots(origin: string, signal: AbortSignal, policy: Policy): 
     const file = await safeFetch(new URL("/robots.txt", origin), { signal, maxBytes: MAX_ROBOTS, policy });
     if (CHALLENGE.test(file.body.slice(0, 5000))) return null;
     // A site that answers every address with its own page has no robots.txt.
-    if (file.status === 200) return /^\s*<(?:!doctype|html)/i.test(file.body) ? parseRobots("") : parseRobots(file.body);
+    if (file.status === 200) return /^\s*<(?:!doctype|html)/i.test(file.body) ? parseRobots("") : { ...parseRobots(file.body), ...(file.truncated && { partial: true }) };
     // No file means no limits (RFC 9309); a server error means we do not know.
     return file.status >= 400 && file.status < 500 && file.status !== 429 && file.status !== 403 ? parseRobots("") : null;
   } catch {
@@ -47,7 +47,7 @@ export async function runCheck(input: string, { policy = PUBLIC_ONLY, timeoutMs 
   try {
     const target = parseTarget(input);
     const rules = ourPick ? await readRobots(target.origin, signal, policy) : null;
-    const mayOpen = ourPick ? (url: URL) => rules !== null && url.origin === target.origin && isAllowed(rules, CRAWLER, url.pathname + url.search) : undefined;
+    const mayOpen = ourPick ? (url: URL) => url.origin === target.origin && mayRead(url, rules) : undefined;
     page = await safeFetch(target, { signal, maxBytes: MAX_PAGE, policy, mayOpen });
   } catch (error) {
     const problem = error instanceof SafeFetchError ? error.problem : "unreachable";

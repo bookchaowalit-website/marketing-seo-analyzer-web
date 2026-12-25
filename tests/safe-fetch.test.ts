@@ -133,17 +133,17 @@ describe("runCheck", () => {
     const base = await serve((req, res) => {
       asked.push(req.url!);
       if (req.url === "/robots.txt") return void res.writeHead(robots[0], { "content-type": "text/plain" }).end(robots[1]);
-      const to = { "/away": `http://localhost:${new URL(`http://${req.headers.host}`).port}/elsewhere`, "/hop": "/closed/x", "/moved": "/ok" }[req.url!];
+      const to = { "/away": `http://localhost:${new URL(`http://${req.headers.host}`).port}/elsewhere`, "/hop": "/closed/x", "/moved": "/ok", "/buy": "/cart", "/list": "/list.pdf", "/me": "/index.php?route=account/login" }[req.url!];
       if (to) return void res.writeHead(302, { location: to }).end();
       res.writeHead(200, { "content-type": "text/html" }).end("<title>x</title>");
     });
     const pick = (path: string) => runCheck(base + path, { policy: LOCAL, ourPick: true });
-    for (const path of ["/closed/a", "/away", "/hop"]) expect(await problem(pick(path)), path).toBe("off-limits");
-    expect(asked).not.toContain("/closed/a");
-    expect(asked).not.toContain("/closed/x");
-    expect(asked).not.toContain("/elsewhere");
+    for (const path of ["/closed/a", "/away", "/hop", "/buy", "/list", "/me"]) expect(await problem(pick(path)), path).toBe("off-limits");
+    for (const path of ["/closed/a", "/closed/x", "/elsewhere", "/cart", "/list.pdf", "/index.php?route=account/login"]) expect(asked).not.toContain(path);
     expect((await pick("/moved")).url).toBe(`${base}/ok`);
     expect((await runCheck(`${base}/closed/a`, { policy: LOCAL })).url).toBe(`${base}/closed/a`); // the visitor's own link
+    robots = [200, `User-agent: *\nDisallow: /closed\n${"#".repeat(500_000)}`]; // longer than we read
+    expect(await problem(pick("/ok"))).toBe("off-limits");
     robots = [500, ""];
     expect(await problem(pick("/ok"))).toBe("off-limits");
   });
