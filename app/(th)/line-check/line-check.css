@@ -5,7 +5,7 @@
 .lc-use input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--ds-accent); }
 .lc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; gap: 14px; margin-top: 14px; }
 .lc-fields h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
-.lc .ds-field, .lc .ds-stat-note { line-height: 1.5; }
+.lc .ds-field, .lc .ds-stat-note { line-height: 1.6; }
 .lc .ds-stat-value { font-size: clamp(28px, 3.4vw, 38px); }
 .lc-missing { margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.6; }
 .lc-missing:empty { margin: 0; }
