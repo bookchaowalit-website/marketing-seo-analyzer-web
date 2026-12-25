@@ -85,11 +85,13 @@ export default function LineCheck() {
               )}
               {result.bad.length ? <p id="number-error" className="sc-error" role="alert">ใส่เป็นจำนวนเต็ม ไม่เกิน {n(MAX_COUNT)} เช่น 1200</p> : null}
             </fieldset>
+            {/* On a phone the result sits below this form: jump (and move focus) down to it. */}
+            <a className="ds-plain" href="#result-heading">ดูผล</a>
           </section>
 
           <section className="ds-panel" aria-labelledby="result-heading">
             <div className="ds-panel-head">
-              <h2 id="result-heading">{TITLE[result.verdict]}</h2>
+              <h2 id="result-heading" tabIndex={-1}>{TITLE[result.verdict]}</h2>
               {badge ? <Pill tone={badge.tone}>{badge.label}</Pill> : null}
             </div>
             <p className="ds-sr" role="status">{TITLE[result.verdict]}</p>
