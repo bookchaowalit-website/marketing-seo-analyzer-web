@@ -23,6 +23,9 @@ describe("pages to check next", () => {
     );
     expect(pick(["/blog/a", "/product/1", "/product/2"])).toEqual(["/product/1", "/blog/a", "/product/2"].map((path) => `https://shop.test${path}`));
   });
+  it("sees that /products/index.html is the list, not a product", () => {
+    expect(pick(["/products/index.html", "/products/widget", "/a", "/b", "/c"])).toEqual(["/products/widget", "/products/index.html", "/a", "/b"].map((path) => `https://shop.test${path}`));
+  });
   it("reads Thai addresses", () => {
     expect(pick(["/ข่าว", "/สินค้า/แก้ว", "/ติดต่อเรา"]).map(pageName)).toEqual(["/สินค้า/แก้ว", "/ติดต่อเรา", "/ข่าว"]);
   });

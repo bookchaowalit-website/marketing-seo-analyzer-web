@@ -56,16 +56,17 @@ export function pickPages(anchors: { href: string; download?: true }[], from: st
     const link = new URL(href, base);
     link.hash = "";
     if (link.href.length > MAX_ADDRESS * 3) continue; // Thai letters grow when written as %XX
-    const path = readable(link.pathname);
     if (link.origin !== page.origin || link.username || link.password || seen.has(link.href)) continue;
     if (!isPage(link)) continue;
     seen.add(link.href);
-    found.push({ url: link.href, key: sameAs(link), rule: link.pathname + link.search, kind: KINDS.findIndex((kind) => kind.test(path)) }); // the first kind that fits is the page's only one
+    const key = sameAs(link);
+    const place = readable(key.split("?")[0]);
+    found.push({ url: link.href, key, rule: link.pathname + link.search, kind: KINDS.findIndex((kind) => kind.test(place)) }); // the first kind that fits is the page's only one
   }
   const looked = new Map<string, boolean>();
-  const open = ({ url, rule }: { url: string; rule: string }) => {
-    if (!looked.has(url)) looked.set(url, looked.size < MAX_LOOKS && isAllowed(robots, CRAWLER, rule));
-    return looked.get(url)!;
+  const open = ({ rule }: { rule: string }) => {
+    if (!looked.has(rule)) looked.set(rule, looked.size < MAX_LOOKS && isAllowed(robots, CRAWLER, rule));
+    return looked.get(rule)!;
   };
   const taken = new Set([sameAs(page)]);
   const picked: string[] = [];

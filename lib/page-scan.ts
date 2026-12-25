@@ -74,7 +74,8 @@ const VISIBILITY = /(?:^|;)\s*visibility\s*:\s*(visible|hidden|collapse|inherit|
 
 /** What a style attribute sets: the last valid value, or the last one marked important. Text inside quotes and brackets sets nothing. */
 function styleValue(style: string | undefined, rule: RegExp): string | undefined {
-  const found = [...decodeEntities(style ?? "").replace(/\/\*[\s\S]*?(?:\*\/|$)|"[^"]*"|'[^']*'/g, (part) => (part.startsWith("/") ? " " : "x")).replace(/\([^()]*\)/g, "x").matchAll(rule)];
+  // One space for many, or the rules would go back over a long run of them from every place in it.
+  const found = [...decodeEntities(style ?? "").replace(/\s+/g, " ").replace(/\/\*[\s\S]*?(?:\*\/|$)|"[^"]*"|'[^']*'/g, (part) => (part.startsWith("/") ? " " : "x")).replace(/\([^()]*\)/g, "x").matchAll(rule)];
   return (found.findLast((match) => match[2]) ?? found.at(-1))?.[1].toLowerCase();
 }
 

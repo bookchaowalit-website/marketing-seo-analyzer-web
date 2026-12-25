@@ -30,6 +30,13 @@ describe("scanPage", () => {
     // The time grows in line with the page: about 2 seconds alone, 7 on a busy machine with coverage on. Going back over the page would take minutes.
     expect(process.cpuUsage(started).user / 1000).toBeLessThan(20_000);
   }, 60_000);
+  it("stays fast on a style with a very long run of spaces", () => {
+    const started = process.cpuUsage();
+    // 200 tags of 10,000 spaces fit in the 2 MB that is read; each took a tenth of a second for each rule.
+    for (const style of [`visibility:hidden${" ".repeat(9_900)}x`, `display:none${"\n".repeat(9_900)}!x`]) scanPage(`<p style="${style}">a</p>`.repeat(200));
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(3000);
+    expect(scanPage('<button style="visibility :\n  hidden  ! important ;">x</button>').text).toBe(scanPage('<button style="visibility:hidden!important">x</button>').text);
+  }, 60_000);
   it("decodes entities and leaves unknown ones", () => expect(decodeEntities("&#3585;&#x0E01;&nbsp;&bogus;&#9999999;")).toBe("กก &bogus;&#9999999;"));
 });
 
