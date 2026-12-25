@@ -9,7 +9,9 @@ export type PageScan = {
   metas: Record<string, string>[];
   links: Record<string, string>[];
   images: { total: number; withAlt: number };
-  anchors: { href: string; text: string }[];
+  anchors: { href: string; text: string; /** The link saves a file. */ download?: true }[];
+  /** The first <base href>, which every link on the page starts from. */
+  base?: string;
   buttons: string[];
   schemaTypes: string[];
   brokenSchema: number;
@@ -234,7 +236,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     while (boxes.at(-1)?.name === "") boxes.pop();
   };
   // Text of the open heading, link or button; one of each can be open at a time.
-  const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; isButton: boolean }>> = {};
+  const open: Partial<Record<"h1" | "h2" | "a" | "button", { parts: string[]; size: number; href: string; download: boolean; isButton: boolean }>> = {};
   const close = (name: string) => {
     if (name !== "h1" && name !== "h2" && name !== "a" && name !== "button") return;
     const current = open[name];
@@ -242,7 +244,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     delete open[name];
     const value = oneLine(current.parts.join("")).slice(0, 500);
     if (current.isButton) scan.buttons.push(value);
-    else if (name === "a") scan.anchors.push({ href: current.href, text: value });
+    else if (name === "a") scan.anchors.push({ href: current.href, text: value, ...(current.download && { download: true }) });
     else if (name === "button") scan.buttons.push(value);
     else scan[name].push(value);
   };
@@ -345,6 +347,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && !unseen && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
+    else if (name === "base" && attributes.href) scan.base ??= decodeEntities(attributes.href);
     else if (name === "img") {
       scan.images.total += 1;
       if ("alt" in attributes) scan.images.withAlt += 1;
@@ -357,7 +360,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
       close(name);
       if (disabled && name === "button") continue;
       const href = disabled ? "" : decodeEntities(attributes.href ?? "").trim();
-      open[name] = { parts: attributes["aria-label"] ? [`${decodeEntities(attributes["aria-label"])} `] : [], size: 0, href, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
+      open[name] = { parts: attributes["aria-label"] ? [`${decodeEntities(attributes["aria-label"])} `] : [], size: 0, href, download: "download" in attributes, isButton: name === "a" && href === "" && !disabled && attributes.role?.toLowerCase() === "button" };
     }
     if (empty) close(name);
     if (!raw || empty || (selfClosed && name !== "xmp")) continue; // HTML ends only an <svg/> there, but reading on loses less than stopping

@@ -257,7 +257,7 @@ export function checkStore(page: PageInput): StoreReport {
     items,
     top: items.filter((item) => loss(item) > 0).sort((a, b) => loss(b) - loss(a)).slice(0, 3).map((item) => item.id),
     truncated: page.truncated,
-    more: pickPages(scan.anchors, page.url, page.robots),
+    more: pickPages(scan.anchors, page.url, page.robots, scan.base),
   };
 }
 

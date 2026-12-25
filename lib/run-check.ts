@@ -1,8 +1,9 @@
-import { parseRobots, type Robots } from "@/lib/robots";
+import { isAllowed, parseRobots, type Robots } from "@/lib/robots";
 import { PUBLIC_ONLY, SafeFetchError, parseTarget, safeFetch, type Policy } from "@/lib/safe-fetch";
+import { CRAWLER } from "@/lib/site-pages";
 import { checkStore, type PageInput, type StoreReport } from "@/lib/store-check";
 
-export type CheckProblem = "bad-url" | "unreachable" | "timeout" | "refused" | "not-found" | "not-html";
+export type CheckProblem = "bad-url" | "unreachable" | "timeout" | "refused" | "not-found" | "not-html" | "off-limits";
 
 export class CheckError extends Error {
   constructor(readonly problem: CheckProblem) {
@@ -39,15 +40,19 @@ async function findSitemap(origin: string, signal: AbortSignal, policy: Policy):
   }
 }
 
-export async function runCheck(input: string, { policy = PUBLIC_ONLY, timeoutMs = 15_000 }: { policy?: Policy; timeoutMs?: number } = {}): Promise<StoreReport> {
+/** `ourPick`: a page that we offered, not a link the visitor typed. It is opened only where robots.txt lets us, and never leaves the shop. */
+export async function runCheck(input: string, { policy = PUBLIC_ONLY, timeoutMs = 15_000, ourPick = false }: { policy?: Policy; timeoutMs?: number; ourPick?: boolean } = {}): Promise<StoreReport> {
   const signal = AbortSignal.timeout(timeoutMs);
   let page;
   try {
-    page = await safeFetch(parseTarget(input), { signal, maxBytes: MAX_PAGE, policy });
+    const target = parseTarget(input);
+    const rules = ourPick ? await readRobots(target.origin, signal, policy) : null;
+    const mayOpen = ourPick ? (url: URL) => rules !== null && url.origin === target.origin && isAllowed(rules, CRAWLER, url.pathname + url.search) : undefined;
+    page = await safeFetch(target, { signal, maxBytes: MAX_PAGE, policy, mayOpen });
   } catch (error) {
     const problem = error instanceof SafeFetchError ? error.problem : "unreachable";
     // A refused private address reads the same as a dead one, so the form cannot be used to map a network.
-    throw new CheckError(problem === "bad-url" || problem === "timeout" ? problem : "unreachable");
+    throw new CheckError(problem === "bad-url" || problem === "timeout" || problem === "off-limits" ? problem : "unreachable");
   }
   if (page.status === 404 || page.status === 410) throw new CheckError("not-found");
   if (page.status !== 200 || CHALLENGE.test(page.body.slice(0, 5000))) throw new CheckError("refused");

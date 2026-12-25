@@ -5,7 +5,7 @@ import { Pill, type Tone } from "@/components/dashboard-shell";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
 import { CONTACT } from "@/lib/site";
 import { GROUPS, STATE_LABEL, formatStoreReport, storeVerdict, type State, type StoreReport } from "@/lib/store-check";
-import { formatSite, pageName, repeatedProblems, type PageResult } from "@/lib/site-pages";
+import { SAME_PAGE, eachOnce, formatSite, pageName, repeatedProblems, wholePages, type PageResult } from "@/lib/site-pages";
 import { compareScore, forgetScores, hasScores, remember } from "@/lib/store-history";
 import { sampleReport } from "@/lib/store-sample";
 
@@ -26,9 +26,9 @@ const FAQ = [
 const NO_ANSWER = "ตรวจไม่สำเร็จ ลองใหม่อีกครั้ง";
 const OFFLINE = "เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่";
 
-async function checkPage(url: string): Promise<{ report?: StoreReport; error?: string }> {
+async function checkPage(url: string, ourPick?: true): Promise<{ report?: StoreReport; error?: string }> {
   try {
-    const response = await fetch("/api/store-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
+    const response = await fetch("/api/store-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, ourPick }) });
     const data = (await response.json()) as { report?: StoreReport; error?: string };
     return data.report ? { report: data.report } : { error: data.error ?? NO_ANSWER };
   } catch {
@@ -217,22 +217,27 @@ function Result({ report, sample, past, heading, copied, onCopy }: { report: Sto
 function MorePages({ report, site, onDone }: { report: StoreReport; site: PageResult[] | null; onDone: (site: PageResult[]) => void }) {
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const follow = useRef(false);
   const urls = report.more;
   const failed = (site ?? []).filter((page) => page.error).length;
   const reports = [report, ...(site ?? []).flatMap((page) => page.report ?? [])];
   const repeated = repeatedProblems(reports);
+  const counted = wholePages(reports).length;
 
   useEffect(() => {
-    if (site) heading.current?.focus();
+    // The pressed button is gone: go on at the result, but never pull away someone who moved on meanwhile.
+    if (site && follow.current) heading.current?.focus();
   }, [site]);
 
   const run = async () => {
     if (busy) return;
+    const at = document.activeElement; // the button, or in Safari what was focused before the click
     setBusy(true);
     // A second press asks again only for the pages that gave no result.
-    const results = await Promise.all((site ?? urls.map((url): PageResult => ({ url }))).map(async (page) => (page.report ? page : { url: page.url, ...(await checkPage(page.url)) })));
+    const results = await Promise.all((site ?? urls.map((url): PageResult => ({ url }))).map(async (page) => (page.report || page.same ? page : { url: page.url, ...(await checkPage(page.url, true)) })));
+    follow.current = document.activeElement === at || document.activeElement === document.body;
     setBusy(false);
-    onDone(results);
+    onDone(eachOnce(report, results));
   };
 
   return (
@@ -245,7 +250,7 @@ function MorePages({ report, site, onDone }: { report: StoreReport; site: PageRe
         {(site ?? urls.map((url): PageResult => ({ url }))).map((page) => (
           <li key={page.url} className="ds-row">
             <span className="ds-row-name">{pageName(page.url)}</span>
-            {page.report ? <span className="ds-row-detail">{page.report.top.length ? `ยังไม่ผ่าน: ${topOf(page.report)[0].name}` : "ไม่พบเรื่องที่ต้องแก้"}</span> : page.error ? <span className="ds-row-detail">{page.error}</span> : null}
+            {page.report ? <span className="ds-row-detail">{page.report.top.length ? `ยังไม่ผ่าน: ${topOf(page.report)[0].name}` : "ไม่พบเรื่องที่ต้องแก้"}{page.report.truncated ? " · ตรวจเฉพาะ 2 MB แรก" : ""}</span> : page.error || page.same ? <span className="ds-row-detail">{page.error ?? SAME_PAGE}</span> : null}
             {page.report ? <span className="ds-row-value"><Pill tone={meterTone(page.report.score)}>{page.report.score} / 100</Pill></span> : page.error ? <span className="ds-row-value"><Pill tone="grey">ไม่มีคะแนน</Pill></span> : null}
           </li>
         ))}
@@ -255,12 +260,12 @@ function MorePages({ report, site, onDone }: { report: StoreReport; site: PageRe
           <button type="button" className={`ds-button${busy ? " sc-button-busy" : ""}`} aria-disabled={busy} onClick={run}>{busy ? "กำลังตรวจ…" : site ? `ลองหน้าที่ไม่มีคะแนนอีกครั้ง (${failed})` : `ตรวจอีก ${urls.length} หน้า`}</button>
         </div>
       )}
-      <p className="ds-sr" role="status">{busy ? `กำลังตรวจอีก ${failed || urls.length} หน้า อาจใช้เวลาถึง 15 วินาที` : ""}</p>
+      <p className="ds-sr" role="status">{busy ? `กำลังตรวจอีก ${failed || urls.length} หน้า อาจใช้เวลาถึง 15 วินาที` : site ? `ตรวจเสร็จแล้ว ได้คะแนน ${reports.length - 1} หน้า` : ""}</p>
       {repeated.length && site ? (
         <>
-          <div className="ds-panel-head" style={{ marginTop: 24 }}><div><h3 className="sc-sub">เจอซ้ำหลายหน้า แก้ครั้งเดียวได้หลายหน้า</h3><p>นับจาก {reports.length} หน้าที่ตรวจได้</p></div></div>
+          <div className="ds-panel-head" style={{ marginTop: 24 }}><div><h3 className="sc-sub">เจอซ้ำหลายหน้า แก้ครั้งเดียวได้หลายหน้า</h3><p>นับจาก {counted} หน้าที่ตรวจได้{counted < reports.length ? "ครบทั้งหน้า" : ""}</p></div></div>
           <ol className="sc-top">
-            {repeated.slice(0, 5).map(({ item, pages }) => <li key={item.id}><strong>{item.name}</strong><span>{item.fix}</span><span className="sc-why">เจอ {pages} จาก {reports.length} หน้า</span></li>)}
+            {repeated.slice(0, 5).map(({ item, pages }) => <li key={item.id}><strong>{item.name}</strong><span>{item.fix}</span><span className="sc-why">เจอ {pages} จาก {counted} หน้า</span></li>)}
           </ol>
         </>
       ) : null}
