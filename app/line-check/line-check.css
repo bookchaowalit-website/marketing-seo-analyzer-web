@@ -1,0 +1,17 @@
+/* LINE bot check: shares the Store check look (store-check.css); only its form and link lines are here. */
+.lc-set { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.lc-set legend { margin-bottom: 8px; padding: 0; font-size: 17px; font-weight: 700; line-height: 1.5; }
+.lc-use { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; font-size: 15px; line-height: 1.6; cursor: pointer; }
+.lc-use input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--ds-accent); }
+.lc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; gap: 14px; margin-top: 14px; }
+.lc-fields h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
+.lc .ds-field, .lc .ds-stat-note { line-height: 1.5; }
+.lc .ds-stat-value { font-size: clamp(28px, 3.4vw, 38px); }
+.lc-missing { margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.6; }
+.lc-missing:empty { margin: 0; }
+.lc-hint { grid-column: 1 / -1; margin: 0; }
+.lc .lc-assumes { margin-top: 14px; }
+.lc-facts { display: grid; gap: 10px; margin: 0; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.6; }
+.lc .ds-note a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 8px; }
+#result-heading:focus { outline: none; }
+@media print { .lc-form { display: none; } }

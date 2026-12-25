@@ -123,6 +123,7 @@ export default function Home() {
 
         <p className="ds-note">The score comes only from the HTML in the box: title, description, heading, image alt text and links. Nothing is sent to the URL, and it is not a ranking prediction.</p>
         <p className="ds-note">Have a live shop? <a href="/store-check" hrefLang="th" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>Check it by link (in Thai)</a></p>
+        <p className="ds-note">Run a LINE bot? <a href="/line-check" hrefLang="th" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>Check its reply cost (in Thai)</a></p>
       </main>
 
       <DashFoot source="https://github.com/bookchaowalit-website/marketing-seo-analyzer-web" />
