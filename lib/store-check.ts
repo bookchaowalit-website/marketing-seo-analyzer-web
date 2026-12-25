@@ -2,12 +2,13 @@
 // that was already fetched; every result comes from the HTML the server sent, never from a guess about rankings or sales.
 import { isAllowed, type Robots } from "@/lib/robots";
 import { scanPage } from "@/lib/page-scan";
+import { pickPages } from "@/lib/site-pages";
 import { parseAttributes } from "@/lib/seo";
 
 export type State = "pass" | "warn" | "fail" | "na";
 export type Group = "found" | "ai" | "buy" | "measure";
 export type Item = { id: string; group: Group; name: string; state: State; weight: number; detail: string; why: string; fix: string };
-export type StoreReport = { url: string; score: number; groups: { id: Group; name: string; score: number | null }[]; items: Item[]; top: string[]; truncated: boolean };
+export type StoreReport = { url: string; score: number; groups: { id: Group; name: string; score: number | null }[]; items: Item[]; top: string[]; truncated: boolean; /** Other pages of the same shop that can be checked next. */ more: string[] };
 
 /** `robots`: null when the file could not be read; an absent file is an empty rule set. `xhtml`: sent as XHTML, where "/>" ends any tag. */
 export type PageInput = { url: string; html: string; xhtml?: boolean; bytes: number; truncated: boolean; ms: number; xRobots: string; robots: Robots | null; sitemap: "declared" | "found" | "missing" | "unknown" };
@@ -256,6 +257,7 @@ export function checkStore(page: PageInput): StoreReport {
     items,
     top: items.filter((item) => loss(item) > 0).sort((a, b) => loss(b) - loss(a)).slice(0, 3).map((item) => item.id),
     truncated: page.truncated,
+    more: pickPages(scan.anchors, page.url, page.robots),
   };
 }
 
