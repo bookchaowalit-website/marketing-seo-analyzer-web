@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import Home from "@/app/page";
+import Home from "@/app/(en)/page";
 import { SAMPLE } from "@/lib/seo";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -88,6 +88,7 @@ describe("SEO check page", () => {
     act(() => { fallback.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); fallback.focus(); });
     expect(select).toHaveBeenCalled();
     await press(button("Reset sample"));
+    expect(document.activeElement).toBe(host.querySelector("input"));
     expect(textarea().value).toBe(SAMPLE);
     expect((host.querySelector("input") as HTMLInputElement).value).toBe("https://bookchaowalit.com");
     expect(host.querySelector(".ds-head")?.textContent).toContain("Sample data");

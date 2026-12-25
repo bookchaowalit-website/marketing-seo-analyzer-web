@@ -21,3 +21,9 @@ yellow, green and pink marker marks.
 - **Signature:** the score is underlined with a tilted marker swipe (`.ds-stat:first-child .ds-stat-value::before`),
   and the verdict heading is highlighted like a marked-up line. In dark mode the swipe stays under the baseline, so pale
   figures never sit on yellow; forced colors draw it in CanvasText.
+
+## Thai pages
+
+`/store-check`, `/line-check` and the 404 share `app/(th)/thai.css`: Noto Sans Thai beside Archivo, taller lines for vowels
+and tone marks, no letter spacing. The first screen of a tool shows a sample result, named as one, so a visitor sees what
+they get before typing. Every result ends with one filled button to the service or a person.
