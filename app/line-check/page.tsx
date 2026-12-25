@@ -84,6 +84,7 @@ export default function LineCheck() {
                 <div className="lc-fields">
                   <h3>แชทส่วนตัว</h3>{field("people")}{field("replies")}
                   <h3>แชทกลุ่ม (ไม่มีให้เว้นว่าง)</h3>{field("groups")}{field("members")}{field("groupReplies")}
+                  <p className="ds-note lc-hint">ถ้าแต่ละกลุ่มไม่เท่ากัน ใส่ตัวเลขของกลุ่มที่คนเยอะและบอทตอบบ่อยที่สุด ผลจะได้ไม่ต่ำเกินจริง</p>
                 </div>
               )}
               {result.bad.length ? <p id="number-error" className="sc-error" role="alert">ใส่เป็นจำนวนเต็ม ไม่เกิน {n(MAX_COUNT)} เช่น 1200</p> : null}
@@ -96,7 +97,7 @@ export default function LineCheck() {
           <section className="ds-panel" aria-labelledby="result-heading">
             <div className="ds-panel-head">
               <h2 id="result-heading" tabIndex={-1}>{TITLE[result.verdict]}</h2>
-              {badge ? <Pill tone={badge.tone}>{badge.label}</Pill> : null}
+              {badge ? <span>{sample ? <Pill tone="grey">ตัวอย่าง</Pill> : null} <Pill tone={badge.tone}>{badge.label}</Pill></span> : null}
             </div>
             <p className="ds-sr" role="status">{TITLE[result.verdict]}{counted ? ` ${n(result.total)} ข้อความต่อเดือน ค่าใช้จ่าย ${n(result.baht)} บาท` : ""}</p>
             {counted ? (
@@ -111,7 +112,7 @@ export default function LineCheck() {
                 <ol className="sc-top" aria-label="สิ่งที่ควรทำ" style={{ marginTop: 20 }}>{steps(result).map((step) => <li key={step}><span>{step}</span></li>)}</ol>
                 <div className="ds-actions sc-noprint" style={{ marginTop: 20 }}>
                   <button type="button" className="ds-button" onClick={copy}>{copied === "done" ? "คัดลอกแล้ว" : "คัดลอกผล"}</button>
-                  {counted ? <a className="sc-link" href={REGISTER_URL}>ลงทะเบียนกับ LINE</a> : null}
+                  {counted ? <a className="sc-link" href={REGISTER_URL}>ลงทะเบียนเอง (ไม่มีเอเจนซี)</a> : null}
                   <span className="ds-sr" role="status">{copied === "done" ? "คัดลอกผลแล้ว" : ""}</span>
                 </div>
                 {copied === "failed" ? <label className="ds-field" style={{ marginTop: 12 }}>คัดลอกให้ไม่ได้ เลือกข้อความแล้วคัดลอกเอง<textarea className="ds-input" readOnly value={text} /></label> : null}

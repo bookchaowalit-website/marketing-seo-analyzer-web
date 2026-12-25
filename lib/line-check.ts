@@ -113,7 +113,7 @@ export function steps(result: LineResult): string[] {
     `ลดอย่างน้อย ${n(excess)} ข้อความต่อเดือน หรือราว ${cut}% ถ้าอยากอยู่ในส่วนฟรี`,
     ...(group > 0 ? [`เริ่มจากในกลุ่ม ให้บอทตอบเฉพาะตอนถูกเรียก เพราะตอบ 1 ครั้งนับเท่าจำนวนสมาชิก ตอนนี้กลุ่มใช้ไป ${n(group)} ข้อความ`] : []),
     ...(direct > 0 ? ["คำถามที่คำตอบเหมือนเดิมทุกครั้ง ย้ายไปตั้งเป็นข้อความอัตโนมัติใน LINE OA Manager ซึ่งไม่นับรวม", "รวมคำตอบสั้น ๆ หลายครั้งให้เหลือครั้งเดียว"] : []),
-    `ถ้าลดไม่ได้ แพ็กเกจไม่จำกัดราคา ${n(UNLIMITED_BAHT)} บาทต่อเดือน สมัครผ่าน Sellsuki`,
+    `ถ้าลดไม่ได้ แพ็กเกจไม่จำกัดราคา ${n(UNLIMITED_BAHT)} บาทต่อเดือน สมัครผ่าน Sellsuki หรือเอเจนซีที่ดูแลบัญชีอยู่`,
     REGISTER,
   ];
 }
@@ -122,6 +122,6 @@ export function formatLineReport(result: LineResult, sample: boolean): string {
   const lines = [`ผลเช็ก Reply API ของ LINE${sample ? " (ตัวอย่าง)" : ""}`, TITLE[result.verdict]];
   const answered = result.verdict !== "ask" && result.verdict !== "none";
   if (answered) lines.push(`ข้อความต่อเดือน: ${n(result.total)}${result.split ? ` (แชทส่วนตัว ${n(result.direct)}, กลุ่ม ${n(result.group)})` : ""}`, `ค่าใช้จ่ายที่คาด: ${n(result.baht)} บาทต่อเดือน`, ASSUMES);
-  lines.push(...steps(result).map((step, index) => `${index + 1}. ${step}`), ...(answered ? [`ลงทะเบียนกับ LINE: ${REGISTER_URL}`] : []), `ที่มา: ${SOURCE_URL} (ตรวจเมื่อ ${CHECKED_ON})`);
+  lines.push(...steps(result).map((step, index) => `${index + 1}. ${step}`), ...(answered ? [`ลงทะเบียนกับ LINE (บัญชีที่ไม่มีเอเจนซีดูแล): ${REGISTER_URL}`] : []), `ที่มา: ${SOURCE_URL} (ตรวจเมื่อ ${CHECKED_ON})`);
   return lines.join("\n");
 }
