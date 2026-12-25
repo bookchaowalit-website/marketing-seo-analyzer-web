@@ -22,7 +22,7 @@ async function readRobots(origin: string, signal: AbortSignal, policy: Policy): 
     const file = await safeFetch(new URL("/robots.txt", origin), { signal, maxBytes: MAX_ROBOTS, policy });
     if (CHALLENGE.test(file.body.slice(0, 5000))) return null;
     // A site that answers every address with its own page has no robots.txt.
-    if (file.status === 200) return /^\s*<(?:!doctype|html)/i.test(file.body) ? parseRobots("") : { ...parseRobots(file.body), ...(file.truncated && { partial: true }) };
+    if (file.status === 200) return { ...parseRobots(/^\s*<(?:!doctype|html)/i.test(file.body) ? "" : file.body), ...(file.truncated && { partial: true }) };
     // No file means no limits (RFC 9309); a server error means we do not know.
     return file.status >= 400 && file.status < 500 && file.status !== 429 && file.status !== 403 ? parseRobots("") : null;
   } catch {
@@ -44,9 +44,10 @@ async function findSitemap(origin: string, signal: AbortSignal, policy: Policy):
 export async function runCheck(input: string, { policy = PUBLIC_ONLY, timeoutMs = 15_000, ourPick = false }: { policy?: Policy; timeoutMs?: number; ourPick?: boolean } = {}): Promise<StoreReport> {
   const signal = AbortSignal.timeout(timeoutMs);
   let page;
+  let rules: Robots | null = null;
   try {
     const target = parseTarget(input);
-    const rules = ourPick ? await readRobots(target.origin, signal, policy) : null;
+    if (ourPick) rules = await readRobots(target.origin, signal, policy);
     const mayOpen = ourPick ? (url: URL) => url.origin === target.origin && mayRead(url, rules) : undefined;
     page = await safeFetch(target, { signal, maxBytes: MAX_PAGE, policy, mayOpen });
   } catch (error) {
@@ -59,7 +60,7 @@ export async function runCheck(input: string, { policy = PUBLIC_ONLY, timeoutMs 
   if (page.contentType ? !/html/i.test(page.contentType) : !/<html|<body|<title/i.test(page.body)) throw new CheckError("not-html");
 
   const origin = new URL(page.url).origin;
-  const robots = await readRobots(origin, signal, policy);
+  const robots = rules ?? (await readRobots(origin, signal, policy));
   const sitemap = robots?.sitemaps.some((link) => /^https?:\/\//i.test(link) && URL.canParse(link)) ? "declared" : await findSitemap(origin, signal, policy);
   return checkStore({ url: page.url, html: page.body, xhtml: /^\s*application\/xhtml\+xml/i.test(page.contentType), bytes: page.bytes, truncated: page.truncated, ms: page.ms, xRobots: page.xRobots, robots, sitemap });
 }

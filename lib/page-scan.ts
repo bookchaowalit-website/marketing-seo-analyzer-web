@@ -347,7 +347,7 @@ export function scanPage(html: string, xhtml = false): PageScan {
     if ((!raw || name === "svg") && !/^(link|meta|input)$/.test(name) && !hidden && !unseen && hiding === 0 && (emptyApp || attributes["aria-busy"] === "true" || /skeleton/i.test(attributes.class ?? ""))) scan.loading = true;
     if (name === "meta") scan.metas.push(attributes);
     else if (name === "link") scan.links.push(attributes);
-    else if (name === "base" && attributes.href) scan.base ??= decodeEntities(attributes.href);
+    else if (name === "base" && attributes.href !== undefined) scan.base ??= decodeEntities(attributes.href); // an empty one counts too: it keeps the page's own address
     else if (name === "img") {
       scan.images.total += 1;
       if ("alt" in attributes) scan.images.withAlt += 1;

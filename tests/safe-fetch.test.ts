@@ -140,10 +140,14 @@ describe("runCheck", () => {
     const pick = (path: string) => runCheck(base + path, { policy: LOCAL, ourPick: true });
     for (const path of ["/closed/a", "/away", "/hop", "/buy", "/list", "/me"]) expect(await problem(pick(path)), path).toBe("off-limits");
     for (const path of ["/closed/a", "/closed/x", "/elsewhere", "/cart", "/list.pdf", "/index.php?route=account/login"]) expect(asked).not.toContain(path);
+    asked.length = 0;
     expect((await pick("/moved")).url).toBe(`${base}/ok`);
+    expect(asked.filter((path) => path === "/robots.txt")).toHaveLength(1); // the rules that let us in are the ones we score with
     expect((await runCheck(`${base}/closed/a`, { policy: LOCAL })).url).toBe(`${base}/closed/a`); // the visitor's own link
-    robots = [200, `User-agent: *\nDisallow: /closed\n${"#".repeat(500_000)}`]; // longer than we read
-    expect(await problem(pick("/ok"))).toBe("off-limits");
+    for (const start of ["User-agent: *\nDisallow: /closed\n", "<!doctype html>"]) {
+      robots = [200, start + "#".repeat(500_000)]; // longer than we read
+      expect(await problem(pick("/ok")), start).toBe("off-limits");
+    }
     robots = [500, ""];
     expect(await problem(pick("/ok"))).toBe("off-limits");
   });

@@ -49,30 +49,37 @@ export function pickPages(anchors: { href: string; download?: true }[], from: st
   if (!robots || robots.partial) return [];
   const page = new URL(from);
   const base = baseHref && URL.canParse(baseHref, page) ? new URL(baseHref, page) : page;
-  const seen = new Set([sameAs(page)]);
-  const found: { url: string; rule: string; kind: number }[] = [];
+  const seen = new Set<string>();
+  const found: { url: string; key: string; rule: string; kind: number }[] = [];
   for (const { href, download } of anchors.slice(0, 2000)) {
     if (!href || download || href.length > MAX_ADDRESS || !URL.canParse(href, base)) continue;
     const link = new URL(href, base);
     link.hash = "";
     if (link.href.length > MAX_ADDRESS * 3) continue; // Thai letters grow when written as %XX
     const path = readable(link.pathname);
-    if (link.origin !== page.origin || link.username || link.password || seen.has(sameAs(link))) continue;
+    if (link.origin !== page.origin || link.username || link.password || seen.has(link.href)) continue;
     if (!isPage(link)) continue;
-    seen.add(sameAs(link));
-    found.push({ url: link.href, rule: link.pathname + link.search, kind: KINDS.findIndex((kind) => kind.test(path)) }); // the first kind that fits is the page's only one
+    seen.add(link.href);
+    found.push({ url: link.href, key: sameAs(link), rule: link.pathname + link.search, kind: KINDS.findIndex((kind) => kind.test(path)) }); // the first kind that fits is the page's only one
   }
   const looked = new Map<string, boolean>();
   const open = ({ url, rule }: { url: string; rule: string }) => {
     if (!looked.has(url)) looked.set(url, looked.size < MAX_LOOKS && isAllowed(robots, CRAWLER, rule));
     return looked.get(url)!;
   };
-  const picked = KINDS.flatMap((_, index) => found.find((page) => page.kind === index && open(page)) ?? []);
-  for (const page of found) {
-    if (picked.length >= MAX_MORE) break;
-    if (!picked.includes(page) && open(page)) picked.push(page);
-  }
-  return picked.map(({ url }) => url);
+  const taken = new Set([sameAs(page)]);
+  const picked: string[] = [];
+  const pick = (fits: (kind: number) => boolean) => {
+    const next = found.find((link) => fits(link.kind) && !taken.has(link.key) && open(link));
+    if (next) {
+      taken.add(next.key);
+      picked.push(next.url);
+    }
+    return next !== undefined;
+  };
+  for (const index of KINDS.keys()) pick((kind) => kind === index);
+  while (picked.length < MAX_MORE && pick(() => true));
+  return picked;
 }
 
 /** The part of the address that tells the pages of one shop apart. The shop chose it, so what would break the line, or turn its direction, stays as %XX. */
@@ -101,18 +108,21 @@ export function repeatedProblems(reports: StoreReport[]): Repeated[] {
 /** `url` is the link that was asked for; the report names the page it led to. */
 export type PageResult = { url: string; report?: StoreReport; error?: string; /** Led to a page that was already checked. */ same?: true };
 
-const withoutHash = (url: string) => url.split("#")[0];
+/** What the server is asked for: "/a", "/a?" and "/a#x" are one request. */
+const requestOf = (address: string) => {
+  const { origin, pathname, search } = new URL(address);
+  return origin + pathname + search;
+};
 
-/** Counts a page that several links lead to once. */
+/** Counts a page that several links lead to once: the check that read all of it, or else the first. */
 export function eachOnce(first: StoreReport, results: PageResult[]): PageResult[] {
-  const seen = new Set([withoutHash(first.url)]);
-  return results.map((result) => {
-    if (!result.report) return result;
-    const page = withoutHash(result.report.url);
-    if (seen.has(page)) return { url: result.url, same: true };
-    seen.add(page);
-    return result;
-  });
+  const kept = new Map<string, StoreReport>([[requestOf(first.url), first]]);
+  for (const { report } of results) {
+    if (!report) continue;
+    const before = kept.get(requestOf(report.url));
+    if (!before || (before !== first && before.truncated && !report.truncated)) kept.set(requestOf(report.url), report);
+  }
+  return results.map((result) => (!result.report || kept.get(requestOf(result.report.url)) === result.report ? result : { url: result.url, same: true }));
 }
 
 export const SAME_PAGE = "ลิงก์นี้พาไปหน้าที่ตรวจแล้ว";

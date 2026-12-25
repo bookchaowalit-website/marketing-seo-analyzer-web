@@ -45,6 +45,7 @@ describe("pages to check next", () => {
     const more = (base: string) => checkStore({ url: "https://shop.test/th/", html: `<base href="${base}"><base href="/no/"><a href="a">x</a><a href="b.pdf" download>y</a>`, bytes: 9, truncated: false, ms: 1, xRobots: "", robots: OPEN, sitemap: "found" }).more;
     expect(more("/shop/")).toEqual(["https://shop.test/shop/a"]);
     expect(more("https://other.test/")).toEqual([]);
+    expect(more("")).toEqual(["https://shop.test/th/a"]);
     expect(more("http://[")).toEqual(["https://shop.test/th/a"]);
   });
   it("obeys robots.txt, for everyone and for our own name, and offers nothing when it cannot be read", () => {
@@ -53,6 +54,9 @@ describe("pages to check next", () => {
     expect(pick(["/a"], undefined, null)).toEqual([]);
     expect(pick(["/a"], undefined, { ...OPEN, partial: true })).toEqual([]);
     expect(pick(["/product/1", "/product/2"], undefined, parseRobots("User-agent: *\nDisallow: /product/1"))).toEqual(["https://shop.test/product/2"]);
+  });
+  it("takes the other spelling of a page when robots.txt closes the first", () => {
+    expect(pick(["/a", "/a/", "/a/#x"], undefined, parseRobots("User-agent: *\nDisallow: /a$"))).toEqual(["https://shop.test/a/"]);
   });
   it("holds only so many links against a huge robots.txt", () => {
     vi.mocked(isAllowed).mockClear();
@@ -84,6 +88,9 @@ describe("problems on several pages", () => {
       { url: "https://shop.test/c", error: "x" },
     ]);
     expect(results.map(({ url, same, error }) => [url, same ?? error ?? "scored"])).toEqual([["https://shop.test/home", true], ["https://shop.test/a", "scored"], ["https://shop.test/b", true], ["https://shop.test/c", "x"]]);
+    const cut = { ...report("https://shop.test/z?", 9), truncated: true };
+    const whole = report("https://shop.test/z", 9);
+    expect(eachOnce(first, [{ url: "https://shop.test/y", report: cut }, { url: "https://shop.test/z", report: whole }])).toEqual([{ url: "https://shop.test/y", same: true }, { url: "https://shop.test/z", report: whole }]);
     expect(eachOnce(first, results)).toEqual(results); // a retry keeps what is known
     expect(formatSite(first, results)).toContain("- /b: 61/100");
     expect(eachOnce(first, [{ url: "https://shop.test/offers/", report: report("https://shop.test/offers/", 1) }, { url: "https://shop.test/offers/home.php", report: report("https://shop.test/offers/home.php", 2) }]).every((page) => page.report)).toBe(true);
