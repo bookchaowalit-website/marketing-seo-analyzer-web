@@ -127,6 +127,31 @@ describe("runCheck", () => {
     expect([state(report, "indexable"), state(report, "sitemap")]).toEqual(["pass", "warn"]);
   });
 
+  it("opens a page of our own pick only inside the shop and where robots.txt lets us, on every hop", async () => {
+    const asked: string[] = [];
+    let robots: [number, string] = [200, "User-agent: *\nDisallow: /closed"];
+    const base = await serve((req, res) => {
+      asked.push(req.url!);
+      if (req.url === "/robots.txt") return void res.writeHead(robots[0], { "content-type": "text/plain" }).end(robots[1]);
+      const to = { "/away": `http://localhost:${new URL(`http://${req.headers.host}`).port}/elsewhere`, "/hop": "/closed/x", "/moved": "/ok", "/buy": "/cart", "/list": "/list.pdf", "/me": "/index.php?route=account/login" }[req.url!];
+      if (to) return void res.writeHead(302, { location: to }).end();
+      res.writeHead(200, { "content-type": "text/html" }).end("<title>x</title>");
+    });
+    const pick = (path: string) => runCheck(base + path, { policy: LOCAL, ourPick: true });
+    for (const path of ["/closed/a", "/away", "/hop", "/buy", "/list", "/me"]) expect(await problem(pick(path)), path).toBe("off-limits");
+    for (const path of ["/closed/a", "/closed/x", "/elsewhere", "/cart", "/list.pdf", "/index.php?route=account/login"]) expect(asked).not.toContain(path);
+    asked.length = 0;
+    expect((await pick("/moved")).url).toBe(`${base}/ok`);
+    expect(asked.filter((path) => path === "/robots.txt")).toHaveLength(1); // the rules that let us in are the ones we score with
+    expect((await runCheck(`${base}/closed/a`, { policy: LOCAL })).url).toBe(`${base}/closed/a`); // the visitor's own link
+    for (const start of ["User-agent: *\nDisallow: /closed\n", "<!doctype html>"]) {
+      robots = [200, start + "#".repeat(500_000)]; // longer than we read
+      expect(await problem(pick("/ok")), start).toBe("off-limits");
+    }
+    robots = [500, ""];
+    expect(await problem(pick("/ok"))).toBe("off-limits");
+  });
+
   it("explains pages it cannot score", async () => {
     const base = await site({ "/403": [403, "no"], "/wall": [200, "<html><title>Just a moment...</title>"], "/pdf": [200, "%PDF", "application/pdf"] });
     for (const [path, expected] of [["/gone", "not-found"], ["/403", "refused"], ["/wall", "refused"], ["/pdf", "not-html"]]) expect(await problem(check(base + path)), path).toBe(expected);

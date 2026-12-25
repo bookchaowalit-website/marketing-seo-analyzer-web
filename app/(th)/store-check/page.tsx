@@ -5,6 +5,7 @@ import { Pill, type Tone } from "@/components/dashboard-shell";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
 import { CONTACT } from "@/lib/site";
 import { GROUPS, STATE_LABEL, formatStoreReport, storeVerdict, type State, type StoreReport } from "@/lib/store-check";
+import { SAME_PAGE, eachOnce, formatSite, pageName, repeatedProblems, wholePages, type PageResult } from "@/lib/site-pages";
 import { compareScore, forgetScores, hasScores, remember } from "@/lib/store-history";
 import { sampleReport } from "@/lib/store-sample";
 
@@ -15,12 +16,25 @@ const neverChanges = () => () => {};
 const topOf = (report: StoreReport) => report.top.map((id) => report.items.find((item) => item.id === id)!);
 
 const FAQ = [
-  ["ตรวจทั้งเว็บเลยไหม", "ตรวจทีละหน้า คือหน้าที่คุณใส่ กับไฟล์ robots.txt และดูว่าเว็บบอกที่อยู่ sitemap ไว้ไหม แนะนำให้ตรวจหน้าแรกก่อน แล้วตามด้วยหน้าสินค้าที่ขายดีที่สุด"],
+  ["ตรวจทั้งเว็บเลยไหม", "เริ่มจากหน้าที่คุณใส่ แล้วกดตรวจต่อได้อีกไม่เกิน 4 หน้าที่ลิงก์อยู่ในหน้านั้น เลือกให้มีทั้งหน้าสินค้า หน้ารวม และหน้าติดต่อ ถ้าอยากดูหน้าไหนเป็นพิเศษ ใส่ลิงก์หน้านั้นตรวจได้เลย"],
   ["ร้านใน Shopee หรือ Lazada ตรวจได้ไหม", "ลองใส่ลิงก์ได้ แต่เว็บใหญ่บางแห่งไม่ให้ระบบภายนอกเปิดหน้า ถ้าเข้าไม่ได้ หน้านี้จะบอกตรง ๆ และไม่ให้คะแนน เครื่องมือนี้เหมาะกับร้านที่มีเว็บของตัวเอง"],
   ["ต้องให้รหัสผ่านหรือข้อมูลร้านไหม", "ไม่ต้อง ระบบเห็นเท่าที่ลูกค้าทั่วไปเห็น"],
   ["แก้แล้วคะแนนยังเท่าเดิม", "เว็บอาจยังส่งหน้าเก่าที่เก็บไว้ ลองล้างแคชของเว็บหรือรอสักครู่แล้วตรวจใหม่ คะแนนครั้งก่อนจะขึ้นเทียบให้ในเบราว์เซอร์เดิม"],
   ["คะแนนสูงแล้วอันดับ Google จะขึ้นไหม", "ไม่มีใครรับประกันอันดับได้ คะแนนบอกว่าพื้นฐานของหน้าพร้อมแค่ไหน อันดับยังขึ้นกับเนื้อหา คู่แข่ง และเรื่องอื่นด้วย"],
 ] as const;
+
+const NO_ANSWER = "ตรวจไม่สำเร็จ ลองใหม่อีกครั้ง";
+const OFFLINE = "เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่";
+
+async function checkPage(url: string, ourPick?: true): Promise<{ report?: StoreReport; error?: string }> {
+  try {
+    const response = await fetch("/api/store-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, ourPick }) });
+    const data = (await response.json()) as { report?: StoreReport; error?: string };
+    return data.report ? { report: data.report } : { error: data.error ?? NO_ANSWER };
+  } catch {
+    return { error: OFFLINE };
+  }
+}
 
 export default function StoreCheck() {
   const [url, setUrl] = useState("");
@@ -55,16 +69,10 @@ export default function StoreCheck() {
     setBusy(true);
     setError("");
     setResult(null);
-    try {
-      const response = await fetch("/api/store-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
-      const data = (await response.json()) as { report?: StoreReport; error?: string };
-      if (data.report) show(data.report, false);
-      else setError(data.error ?? "ตรวจไม่สำเร็จ ลองใหม่อีกครั้ง");
-    } catch {
-      setError("เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
-    } finally {
-      setBusy(false);
-    }
+    const { report, error: problem } = await checkPage(url);
+    if (report) show(report, false);
+    else setError(problem ?? NO_ANSWER);
+    setBusy(false);
   };
   const copy = async (text: string) => {
     try {
@@ -124,7 +132,7 @@ export default function StoreCheck() {
           </div>
         </section>
 
-        <p className="ds-note">ระบบเปิดดูเฉพาะหน้าที่คุณใส่ กับไฟล์ robots.txt และหา sitemap ของเว็บนั้น เราไม่เก็บผลตรวจ คะแนนครั้งก่อนจำไว้ในเบราว์เซอร์นี้เท่านั้น คะแนนมาจากโค้ดที่เว็บส่งมาเท่านั้น ส่วนที่โหลดทีหลังอาจมองไม่เห็น และไม่ใช่การรับประกันอันดับหรือยอดขาย</p>
+        <p className="ds-note">ระบบเปิดดูเฉพาะหน้าที่คุณใส่ หน้าที่คุณกดตรวจต่อ กับไฟล์ robots.txt และหา sitemap ของเว็บนั้น เราไม่เก็บผลตรวจ คะแนนครั้งก่อนจำไว้ในเบราว์เซอร์นี้เท่านั้น คะแนนมาจากโค้ดที่เว็บส่งมาเท่านั้น ส่วนที่โหลดทีหลังอาจมองไม่เห็น และไม่ใช่การรับประกันอันดับหรือยอดขาย</p>
         {forgotten ? <p className="ds-note sc-noprint"><span ref={cleared} tabIndex={-1}>ลบคะแนนที่จำไว้แล้ว</span></p>
           : kept ? <p className="sc-noprint"><button type="button" className="ds-plain sc-flush" onClick={() => { forgetScores(); setForgotten(true); }}>ลบคะแนนที่จำไว้</button></p> : null}
       </main>
@@ -134,7 +142,8 @@ export default function StoreCheck() {
 }
 
 function Result({ report, sample, past, heading, copied, onCopy }: { report: StoreReport; sample: boolean; past: string; heading: React.RefObject<HTMLHeadingElement | null>; copied: "idle" | "done" | "failed"; onCopy: (text: string) => void }) {
-  const text = formatStoreReport(report, sample);
+  const [site, setSite] = useState<PageResult[] | null>(null);
+  const text = formatStoreReport(report, sample) + (site ? formatSite(report, site) : "");
   const top = topOf(report);
   return (
     <div className="sc-result">
@@ -176,6 +185,8 @@ function Result({ report, sample, past, heading, copied, onCopy }: { report: Sto
         </section>
       </div>
 
+      {sample || !report.more?.length ? null : <MorePages report={report} site={site} onDone={setSite} />}
+
       {GROUPS.map((group) => (
         <section key={group.id} className="ds-panel" aria-labelledby={`group-${group.id}`}>
           <div className="ds-panel-head"><div><h2 id={`group-${group.id}`}>{group.name}</h2><p>{group.about}</p></div></div>
@@ -199,5 +210,65 @@ function Result({ report, sample, past, heading, copied, onCopy }: { report: Sto
         </div>
       </section>
     </div>
+  );
+}
+
+/** Checks the shop's other pages on request, each one as its own check, so the limit per visitor stays what it was. */
+function MorePages({ report, site, onDone }: { report: StoreReport; site: PageResult[] | null; onDone: (site: PageResult[]) => void }) {
+  const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const follow = useRef(false);
+  const urls = report.more;
+  const failed = (site ?? []).filter((page) => page.error).length;
+  const reports = [report, ...(site ?? []).flatMap((page) => page.report ?? [])];
+  const repeated = repeatedProblems(reports);
+  const counted = wholePages(reports).length;
+
+  useEffect(() => {
+    // The pressed button is gone: go on at the result, but never pull away someone who moved on meanwhile.
+    if (site && follow.current) heading.current?.focus();
+  }, [site]);
+
+  const run = async () => {
+    if (busy) return;
+    const at = document.activeElement; // the button, or in Safari what was focused before the click
+    setBusy(true);
+    // A second press asks again only for the pages that gave no result.
+    const results = await Promise.all((site ?? urls.map((url): PageResult => ({ url }))).map(async (page) => (page.report || page.same ? page : { url: page.url, ...(await checkPage(page.url, true)) })));
+    follow.current = document.activeElement === at || document.activeElement === document.body;
+    setBusy(false);
+    onDone(eachOnce(report, results));
+  };
+
+  return (
+    <section className={`ds-panel${site ? "" : " sc-noprint"}`} aria-labelledby="more-heading">
+      <div className="ds-panel-head"><div>
+        <h2 id="more-heading" ref={heading} tabIndex={-1}>{site ? "หน้าอื่นในเว็บนี้" : `ตรวจต่ออีก ${urls.length} หน้าในเว็บนี้`}</h2>
+        <p>{site ? "คะแนนของแต่ละหน้า" : "เรื่องที่เจอซ้ำหลายหน้า มักแก้ที่แม่แบบของร้านครั้งเดียวจบ"}</p>
+      </div></div>
+      <ul className="ds-rows">
+        {(site ?? urls.map((url): PageResult => ({ url }))).map((page) => (
+          <li key={page.url} className="ds-row">
+            <span className="ds-row-name">{pageName(page.report?.url ?? page.url)}</span>
+            {page.report ? <span className="ds-row-detail">{page.report.top.length ? `ยังไม่ผ่าน: ${topOf(page.report)[0].name}` : "ไม่พบเรื่องที่ต้องแก้"}{page.report.truncated ? " · ตรวจเฉพาะ 2 MB แรก" : ""}</span> : page.error || page.same ? <span className="ds-row-detail">{page.error ?? SAME_PAGE}</span> : null}
+            {page.report ? <span className="ds-row-value"><Pill tone={meterTone(page.report.score)}>{page.report.score} / 100</Pill></span> : page.error ? <span className="ds-row-value"><Pill tone="grey">ไม่มีคะแนน</Pill></span> : null}
+          </li>
+        ))}
+      </ul>
+      {site && !failed ? null : (
+        <div className="ds-actions sc-noprint" style={{ marginTop: 16 }}>
+          <button type="button" className={`ds-button${busy ? " sc-button-busy" : ""}`} aria-disabled={busy} onClick={run}>{busy ? "กำลังตรวจ…" : site ? `ลองหน้าที่ไม่มีคะแนนอีกครั้ง (${failed})` : `ตรวจอีก ${urls.length} หน้า`}</button>
+        </div>
+      )}
+      <p className="ds-sr" role="status">{busy ? `กำลังตรวจอีก ${failed || urls.length} หน้า อาจใช้เวลาถึง 15 วินาที` : site ? `ตรวจเสร็จแล้ว ได้คะแนน ${reports.length - 1} หน้า` : ""}</p>
+      {repeated.length && site ? (
+        <>
+          <div className="ds-panel-head" style={{ marginTop: 24 }}><div><h3 className="sc-sub">เจอซ้ำหลายหน้า แก้ครั้งเดียวได้หลายหน้า</h3><p>นับจาก {counted} หน้าที่ตรวจได้{counted < reports.length ? "ครบทั้งหน้า" : ""}</p></div></div>
+          <ol className="sc-top">
+            {repeated.slice(0, 5).map(({ item, pages }) => <li key={item.id}><strong>{item.name}</strong><span>{item.fix}</span><span className="sc-why">เจอ {pages} จาก {counted} หน้า</span></li>)}
+          </ol>
+        </>
+      ) : null}
+    </section>
   );
 }

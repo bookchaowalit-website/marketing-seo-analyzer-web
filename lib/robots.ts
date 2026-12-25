@@ -4,7 +4,7 @@
 type Rule = { allow: boolean; path: string };
 /** Each crawler points at the rule lists of the groups that name it. The lists are shared, never copied per crawler, so a file
  * with thousands of crawlers and rules stays as small in memory as it is on the wire. */
-export type Robots = { groups: Map<string, Set<Rule[]>>; sitemaps: string[] };
+export type Robots = { groups: Map<string, Set<Rule[]>>; sitemaps: string[]; /** Only the start of the file was read: a rule may be missing. */ partial?: true };
 
 const encoder = new TextEncoder();
 
