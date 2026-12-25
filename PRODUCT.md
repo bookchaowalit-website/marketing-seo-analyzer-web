@@ -12,6 +12,9 @@ Since 2026-12-23 there is also **Store check** at `/store-check`: a Thai page fo
 Since 2026-12-25 there is **LINE bot check** at `/line-check`: a Thai calculator for LINE's new Reply API prices (from 1 February 2027).
 It is the free first step towards the LINE bot care service, and tests whether bot owners want help with the change.
 
+**Answer bot demo** at `/bot-demo` lets a shop owner try what the paid answer bot job delivers before they buy. The shop is made up and
+says so. It matches questions to approved answers with no AI model, and has no contact link, so it can be sent inside a marketplace chat.
+
 ## Who it is for
 
 A portfolio visitor who wants a quick sanity check of a page snapshot; and, for Store check, the owner of a Thai online shop with its own website who does not know what to fix first. It is the free first step towards the paid SEO work.
