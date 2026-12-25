@@ -9,6 +9,9 @@ A client-only page that runs eight basic checks on HTML you paste in: title pres
 
 Since 2026-12-23 there is also **Store check** at `/store-check`: a Thai page for shop owners. It fetches the one public page they name and says what to fix first.
 
+Since 2026-12-25 there is **LINE bot check** at `/line-check`: a Thai calculator for LINE's new Reply API prices (from 1 February 2027).
+It is the free first step towards the LINE bot care service, and tests whether bot owners want help with the change.
+
 ## Who it is for
 
 A portfolio visitor who wants a quick sanity check of a page snapshot; and, for Store check, the owner of a Thai online shop with its own website who does not know what to fix first. It is the free first step towards the paid SEO work.
@@ -26,6 +29,7 @@ A portfolio visitor who wants a quick sanity check of a page snapshot; and, for 
 - The paste page: no fetching of any URL. Store check: no Core Web Vitals, and its speed figure is one response time from our server.
 - Store check reads the HTML the server sends. Prices, reviews, buttons or tags added later by script can be reported as not found.
 - "Readable by AI" means the crawlers are not shut out and the text is in the HTML; it does not show whether an AI mentions the shop.
+- LINE bot check: an estimate from the visitor's own figures. It does not connect to a LINE account, it does not say a bot will stop working, and it is not from or approved by LINE.
 - No portfolio-wide automated audits (removed from the portfolio card in the 2026-10 review).
 - The paste checks are regex-level string parsing of a snapshot, not a browser DOM: script-built content is invisible to them.
 - No ranking prediction, history or saved reports.
@@ -46,5 +50,6 @@ A portfolio visitor who wants a quick sanity check of a page snapshot; and, for 
 
 ## Boundaries
 
+- LINE bot check sends nothing out of the browser.
 - Browser-only apart from two stateless routes: `/api/mcp`, which analyses only the HTML sent to it, and `/api/store-check`, which fetches the page asked for (public addresses only) and stores nothing.
 - A slow earlier Copy result can briefly replace the status of a newer Copy.

@@ -1,0 +1,63 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import LineCheck from "@/app/line-check/page";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root;
+let host: HTMLDivElement;
+const button = (text: string) => [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === text)!;
+const press = (el: Element) => act(async () => { (el as HTMLElement).click(); });
+const heading = () => host.querySelector("#result-heading")?.textContent;
+function type(name: string, value: string) {
+  const input = host.querySelector(`input[name="${name}"]`)!;
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!;
+  act(() => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root.render(<LineCheck />));
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+
+describe("LINE bot check page", () => {
+  it("opens on a sample, marked as one, and clears to an empty form", async () => {
+    expect(host.textContent).toContain("ตัวเลขตัวอย่าง");
+    expect(heading()).toContain("เกินส่วนฟรี");
+    await press(button("ล้างแล้วใส่ของร้านคุณ"));
+    expect(host.textContent).not.toContain("ตัวเลขตัวอย่าง");
+    expect(heading()).toContain("ตอบสองข้อนี้");
+    await press(button("ดูตัวอย่าง"));
+    expect(host.textContent).toContain("ตัวเลขตัวอย่าง");
+  });
+  it("follows the visitor's own answers", async () => {
+    await press(button("ล้างแล้วใส่ของร้านคุณ"));
+    await press(host.querySelector('input[value="bot"]')!);
+    await press(button("รู้ตัวเลขแล้ว"));
+    type("known", "24,000");
+    expect(heading()).toContain("ใกล้เต็ม");
+    type("known", "500");
+    expect(heading()).toContain("อยู่ในส่วนฟรี");
+    expect(host.textContent).toContain("24,500");
+    await press(host.querySelector('input[value="bot"]')!);
+    await press(host.querySelector('input[value="manager"]')!);
+    expect(heading()).toContain("ไม่กระทบ");
+  });
+  it("explains a number it cannot read", () => {
+    type("people", "-5");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("จำนวนเต็ม");
+    expect(host.querySelector('input[name="people"]')?.getAttribute("aria-invalid")).toBe("true");
+  });
+  it("copies the result, or offers it to copy by hand", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await press(button("คัดลอกผล"));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("34,720"));
+    writeText.mockRejectedValueOnce(new Error("no"));
+    await press(button("คัดลอกแล้ว"));
+    expect(host.querySelector("textarea")?.value).toContain("34,720");
+  });
+});
