@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import StoreCheck from "@/app/store-check/page";
+import StoreCheck from "@/app/(th)/store-check/page";
 import { sampleReport } from "@/lib/store-sample";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,7 +26,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(
 
 describe("store check page", () => {
   it("shows the sample, marked as one, and moves focus to the result", async () => {
-    await press(button("ดูตัวอย่างผลตรวจ"));
+    await press(button("ดูตัวอย่างผลตรวจเต็ม"));
     expect(host.textContent).toContain("ร้านตัวอย่าง");
     expect(host.querySelectorAll(".sc-top li")).toHaveLength(3);
     expect(document.activeElement?.id).toBe("score-heading");
@@ -56,10 +56,37 @@ describe("store check page", () => {
     await submit();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("เชื่อมต่อไม่ได้");
   });
+  it("shows what the result looks like before the visitor types anything", () => {
+    expect(host.querySelector("#sample-heading")?.parentElement?.textContent).toContain("ไม่ใช่ร้านจริง");
+    expect(host.querySelectorAll(".sc-top li")).toHaveLength(3);
+  });
+  it("compares a second check with the first, forgets on request, and never keeps the sample", async () => {
+    localStorage.clear();
+    const scores = [40, 55];
+    vi.stubGlobal("fetch", vi.fn(async () => ({ json: async () => ({ report: { ...sampleReport(), url: "https://myshop.com/", score: scores.shift() } }) })));
+    type("myshop.com");
+    await submit();
+    expect(host.querySelector(".sc-past")).toBeNull();
+    await submit();
+    expect(host.querySelector(".sc-past")?.textContent).toContain("ดีขึ้น 15");
+    await press(button("ลบคะแนนที่จำไว้"));
+    expect(host.querySelector(".sc-past")).toBeNull();
+    expect(localStorage.getItem("store-check-history")).toBeNull();
+  });
+  it("leads from the result to the service, its price and a person", async () => {
+    await press(button("ดูตัวอย่างผลตรวจเต็ม"));
+    expect(localStorage.getItem("store-check-history")).toBeNull();
+    const links = [...host.querySelectorAll('[aria-labelledby="help-heading"] a')].map((link) => link.getAttribute("href"));
+    expect(links).toEqual(["https://bookchaowalit.com/th/services?utm_source=store-check&utm_medium=result#seo", "https://bookchaowalit.com/th/contact"]);
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    await press(button("พิมพ์หรือบันทึก PDF"));
+    expect(print).toHaveBeenCalled();
+  });
   it("copies the report, or offers it to copy by hand", async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    await press(button("ดูตัวอย่างผลตรวจ"));
+    await press(button("ดูตัวอย่างผลตรวจเต็ม"));
     await press(button("คัดลอกผลตรวจ"));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("คะแนน"));
     writeText.mockRejectedValueOnce(new Error("no"));

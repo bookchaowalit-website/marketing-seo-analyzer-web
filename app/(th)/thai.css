@@ -1,4 +1,4 @@
-/* Store check: Thai page on the Dashboard shell with the site's highlighter look. Only what those do not have. */
+/* The Thai pages (Store check, LINE bot check, not found) on the Dashboard shell with the site's highlighter look. Only what those do not have. */
 .sc { --ds-font: var(--font-archivo), var(--font-thai), -apple-system, "Segoe UI", sans-serif; }
 .sc .ds-head h1 { font-size: clamp(32px, 6vw, 56px); line-height: 1.35; letter-spacing: 0; } /* room for Thai vowels and tone marks */
 .sc .ds-head h1 span { display: inline-block; } /* a narrow screen breaks between the two phrases, not inside one */
@@ -28,6 +28,16 @@
 .sc-top span { font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
 .sc-top .sc-why { color: var(--ds-muted); font-size: 14px; }
 .sc-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--ds-accent); font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.sc-form .ds-button { min-height: 48px; }
+.sc-form .ds-input { min-height: 48px; }
+.sc-flush { margin: 12px 0 0 -12px; }
+.sc-past { font-weight: 600; }
+.sc-tools { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.6; }
+.sc-tools li { display: grid; }
+.sc .ds-main > .ds-note { max-width: 76ch; line-height: 1.7; }
+.sc-faq details + details { border-top: 1px dashed var(--ds-field-line); }
+.sc-faq summary, .lc-more summary { min-height: 44px; padding: 10px 0; font-size: 16px; font-weight: 700; line-height: 1.6; cursor: pointer; }
+.sc-faq p { max-width: 68ch; margin: 0 0 16px; font-size: 15px; line-height: 1.7; }
 @media (max-width: 560px) {
   .sc-form { grid-template-columns: minmax(0, 1fr); }
   .sc-score { grid-template-columns: minmax(0, 1fr); }

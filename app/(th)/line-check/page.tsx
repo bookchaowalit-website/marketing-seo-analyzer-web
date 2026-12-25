@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { DashFoot, DashTop, Pill, Segmented, Stat, type Tone } from "@/components/dashboard-shell";
+import { Pill, Segmented, Stat, type Tone } from "@/components/dashboard-shell";
+import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
+import { CONTACT, serviceLink } from "@/lib/site";
 import { ASSUMES, CHECKED_ON, DAYS, EMPTY, FIELDS, FREE_MESSAGES, MAX_COUNT, REGISTER_NEWS_URL, REGISTER_URL, SAMPLE, SOURCE_URL, TITLE, UNLIMITED_BAHT, USES, checkLine, fieldsOf, formatLineReport, steps, type Answers, type FieldId, type Mode, type UseId, type Verdict } from "@/lib/line-check";
 
 const BADGE: Record<Verdict, { tone: Tone; label: string } | null> = {
@@ -12,6 +14,8 @@ const BADGE: Record<Verdict, { tone: Tone; label: string } | null> = {
   over: { tone: "red", label: "เกิน" },
 };
 const MODES: readonly { id: Mode; label: string }[] = [{ id: "estimate", label: "ช่วยประมาณ" }, { id: "known", label: "รู้ตัวเลขแล้ว" }];
+/** Steps in view before the rest folds away. */
+const FIRST = 3;
 const n = (value: number) => value.toLocaleString("en-US");
 
 export default function LineCheck() {
@@ -25,6 +29,7 @@ export default function LineCheck() {
   const badge = BADGE[result.verdict];
   const counted = badge !== null && result.verdict !== "none";
   const text = formatLineReport(result, sample);
+  const todo = steps(result);
 
   const change = (next: Answers, stillSample = untouched) => {
     setAnswers(next);
@@ -52,7 +57,7 @@ export default function LineCheck() {
   return (
     <div className="ds">
       <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
-      <DashTop name="เช็กบอท LINE" tagline="ฟรี ไม่ต้องสมัคร" />
+      <ThaiTop name="เช็กบอท LINE" tool="line-check" section="chatbot" />
       <main id="main" tabIndex={-1} className="ds-main">
         <div className="ds-head">
           <div>
@@ -90,8 +95,8 @@ export default function LineCheck() {
               {result.bad.length ? <p id="number-error" className="sc-error" role="alert">ใส่เป็นจำนวนเต็ม ไม่เกิน {n(MAX_COUNT)} เช่น 1200</p> : null}
               <p className="lc-missing" role="status">{result.missing.length ? `ใส่ให้ครบก่อน: ${result.missing.map((id) => FIELDS[id]).join(", ")}` : ""}</p>
             </fieldset>
-            {/* On a phone the result sits below this form: jump (and move focus) down to it. */}
-            <a className="ds-plain" href="#result-heading">ดูผล</a>
+            {/* In one column the result sits below this form: show its figures here, and jump (and move focus) down to it. */}
+            <a className="lc-bar" href="#result-heading"><span>{counted ? <><b>{n(result.total)}</b> ข้อความต่อเดือน <b>{n(result.baht)}</b> บาท</> : TITLE[result.verdict]}</span><strong>ดูผล</strong></a>
           </section>
 
           <section className="ds-panel" aria-labelledby="result-heading">
@@ -109,7 +114,13 @@ export default function LineCheck() {
             {badge ? (
               <>
                 {counted ? <p className="ds-note lc-assumes">{ASSUMES}</p> : null}
-                <ol className="sc-top" aria-label="สิ่งที่ควรทำ" style={{ marginTop: 20 }}>{steps(result).map((step) => <li key={step}><span>{step}</span></li>)}</ol>
+                <ol className="sc-top" aria-label="สิ่งที่ควรทำ" style={{ marginTop: 20 }}>{todo.slice(0, FIRST).map((step) => <li key={step}><span>{step}</span></li>)}</ol>
+                {todo.length > FIRST ? (
+                  <details className="lc-more">
+                    <summary>ดูวิธีที่เหลืออีก {todo.length - FIRST} ข้อ</summary>
+                    <ol className="sc-top" start={FIRST + 1} style={{ counterReset: `fix ${FIRST}` }}>{todo.slice(FIRST).map((step) => <li key={step}><span>{step}</span></li>)}</ol>
+                  </details>
+                ) : null}
                 <div className="ds-actions sc-noprint" style={{ marginTop: 20 }}>
                   <button type="button" className="ds-button" onClick={copy}>{copied === "done" ? "คัดลอกแล้ว" : "คัดลอกผล"}</button>
                   {counted ? <a className="sc-link" href={REGISTER_URL}>ลงทะเบียนเอง (ไม่มีเอเจนซี)</a> : null}
@@ -135,13 +146,16 @@ export default function LineCheck() {
         </section>
 
         <section className="ds-panel sc-noprint" aria-labelledby="help-heading">
-          <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยดูบอท</h2><p>คัดลอกผล แล้วส่งมาคุยกันได้</p></div></div>
-          <a className="sc-link" href="https://bookchaowalit.com/th/contact">ติดต่อ Bookchaowalit</a>
+          <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยดูบอท</h2><p>คัดลอกผลแล้วส่งมาได้ ผมช่วยดูว่าข้อความไหนลดได้ และเล่าให้ฟังก่อนว่าต้องทำอะไรบ้าง</p></div></div>
+          <div className="ds-actions">
+            <a className="ds-button" href={CONTACT}>ส่งผลมาคุย</a>
+            <a className="sc-link" href={serviceLink("line-check", "chatbot")}>ดูบริการทำแชตบอตและราคา</a>
+          </div>
         </section>
 
         <p className="ds-note">ตัวเลขคิดในเครื่องของคุณ ไม่ถูกส่งออกไปและไม่ถูกเก็บ การประมาณคิดเดือนละ {DAYS} วัน ราคายังไม่รวมค่าบรอดแคสต์และค่าระบบบอทที่ใช้อยู่ หน้านี้ไม่ใช่ของ LINE และไม่ได้รับการรับรองจาก LINE</p>
       </main>
-      <DashFoot source="https://github.com/bookchaowalit-website/marketing-seo-analyzer-web" />
+      <ThaiFoot />
     </div>
   );
 }

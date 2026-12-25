@@ -39,8 +39,9 @@ scan on every push and PR to `main`.
 
 - `lib/seo.ts`: attribute parsing, the eight checks (`inspect`), each failing check's fix tip, the verdict bands and the copyable report text (used by the page and the MCP route).
 - `app/api/mcp/route.ts`: stateless JSON-RPC endpoint with `analyze_html` and `get_sample`.
-- `app/line-check/`, `lib/line-check.ts`: the LINE bot check. LINE's prices, the source link and the date they were read are constants at the top of the lib file; change them with the tests when LINE changes its announcement.
-- `app/store-check/`, `app/api/store-check/route.ts`: the Store check page and its endpoint (10 checks a minute per visitor and server instance).
+- `app/(en)/`, `app/(th)/`: two root layouts, so `<html lang>` is right on every page. `app/global-not-found.tsx` is the Thai 404 (`experimental.globalNotFound`); `components/thai-frame.tsx` holds the Thai top bar and footer.
+- `app/(th)/line-check/`, `lib/line-check.ts`: the LINE bot check. LINE's prices, the source link and the date they were read are constants at the top of the lib file; change them with the tests when LINE changes its announcement.
+- `app/(th)/store-check/`, `app/api/store-check/route.ts`: the Store check page and its endpoint (10 checks a minute per visitor and server instance). `lib/store-history.ts` keeps past scores in the visitor's own browser.
 - `lib/safe-fetch.ts`: opens a stranger's link safely: public addresses only, checked again at connect time and on every redirect, with size and time caps.
 - `lib/page-scan.ts`, `lib/robots.ts`: one-pass HTML reader and robots.txt rules. `lib/store-check.ts`: the 20 checks, weights and Thai text. `lib/run-check.ts` ties them together.
 - `lib/sentry.ts` + `instrumentation*.ts`: error reporting to Sentry, errors only, personal data stripped; off when `NEXT_PUBLIC_SENTRY_DSN` is unset.

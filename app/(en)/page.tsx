@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DashFoot, DashTop, Pill, Stat } from "@/components/dashboard-shell";
 import { SAMPLE, formatReport, inspect, isBlank, verdict } from "@/lib/seo";
+import { SOURCE } from "@/lib/site";
 
 const SAMPLE_LABEL = "https://bookchaowalit.com";
 
@@ -60,7 +62,7 @@ export default function Home() {
                 <h2 id="source-heading">Snapshot</h2>
                 <p>Paste the page&apos;s HTML; the URL only goes in the report</p>
               </div>
-              <button type="button" className="ds-plain" onClick={reset}>Reset sample</button>
+              {isSample && url === SAMPLE_LABEL ? null : <button type="button" className="ds-plain" onClick={reset}>Reset sample</button>}
             </div>
             <div className="ds-form">
               <label className="ds-field">Page URL (for the report only)
@@ -122,11 +124,11 @@ export default function Home() {
         </div>
 
         <p className="ds-note">The score comes only from the HTML in the box: title, description, heading, image alt text and links. Nothing is sent to the URL, and it is not a ranking prediction.</p>
-        <p className="ds-note">Have a live shop? <a href="/store-check" hrefLang="th" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>Check it by link (in Thai)</a></p>
-        <p className="ds-note">Run a LINE bot? <a href="/line-check" hrefLang="th" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>Check its reply cost (in Thai)</a></p>
+        <p className="ds-note">Have a live shop? <Link href="/store-check" hrefLang="th" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>Check it by link (in Thai)</Link></p>
+        <p className="ds-note">Run a LINE bot? <Link href="/line-check" hrefLang="th" style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}>Check its reply cost (in Thai)</Link></p>
       </main>
 
-      <DashFoot source="https://github.com/bookchaowalit-website/marketing-seo-analyzer-web" />
+      <DashFoot source={SOURCE} />
     </div>
   );
 }
