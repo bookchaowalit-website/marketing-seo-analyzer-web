@@ -14,7 +14,7 @@ export default function GlobalNotFound() {
       <body className="sc">
         <div className="ds">
           <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
-          <ThaiTop name="ตรวจเว็บ" tool="store-check" section="seo" />
+          <ThaiTop name="ตรวจเว็บ" />
           <main id="main" tabIndex={-1} className="ds-main">
             <div className="ds-head"><div><h1>ไม่พบหน้านี้</h1><p>ลิงก์อาจเปลี่ยนไปแล้ว ลองเริ่มจากเครื่องมือเหล่านี้</p></div></div>
             <section className="ds-panel" aria-label="เครื่องมือ">

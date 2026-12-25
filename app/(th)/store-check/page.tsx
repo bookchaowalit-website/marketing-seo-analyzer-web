@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Pill, type Tone } from "@/components/dashboard-shell";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
-import { CONTACT, serviceLink } from "@/lib/site";
+import { CONTACT } from "@/lib/site";
 import { GROUPS, STATE_LABEL, formatStoreReport, storeVerdict, type State, type StoreReport } from "@/lib/store-check";
 import { compareScore, forgetScores, hasScores, remember } from "@/lib/store-history";
 import { sampleReport } from "@/lib/store-sample";
@@ -78,7 +78,7 @@ export default function StoreCheck() {
   return (
     <div className="ds">
       <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
-      <ThaiTop name="ตรวจร้านออนไลน์" tool="store-check" section="seo" />
+      <ThaiTop name="ตรวจร้านออนไลน์" />
       <main id="main" tabIndex={-1} className="ds-main">
         <div className="ds-head">
           <div>
@@ -193,10 +193,9 @@ function Result({ report, sample, past, heading, copied, onCopy }: { report: Sto
       ))}
 
       <section className="ds-panel sc-noprint" aria-labelledby="help-heading">
-        <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยหาสาเหตุและจัดลำดับ</h2><p>ผลนี้ดูจากหน้าเดียว บริการตรวจ SEO ดูข้อมูลจริงจาก Google Search Console ของร้าน แล้วส่งรายการแก้เรียงตามความสำคัญ</p></div></div>
+        <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยหาสาเหตุและจัดลำดับ</h2><p>ผลนี้ดูจากหน้าเดียว คัดลอกผลแล้วส่งมาได้ ผมช่วยดูว่าควรแก้อะไรก่อน</p></div></div>
         <div className="ds-actions">
-          <a className="ds-button" href={serviceLink("store-check", "seo")}>ดูสิ่งที่ได้และราคา</a>
-          <a className="sc-link" href={CONTACT}>ส่งผลนี้มาคุยก่อน</a>
+          <a className="ds-button" href={CONTACT}>ส่งผลมาคุย</a>
         </div>
       </section>
     </div>
