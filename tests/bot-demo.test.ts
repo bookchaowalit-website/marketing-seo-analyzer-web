@@ -22,6 +22,12 @@ describe("sample answer bot", () => {
     expect(answer("แพ้นม มีขนมอะไรบ้าง", SAMPLE)).toEqual({ kind: "person", reason: "sensitive" });
     expect(answer("ขอคุยกับพนักงาน เรื่องค่าส่งเท่าไร", SAMPLE)).toEqual({ kind: "person", reason: "asked" });
   });
+  it.each(["มีขนมอะไรบ้างที่ไม่มีถั่ว", "คุกกี้ใส่นมไหม", "เค้กปราศจากกลูเตนมีไหม", "ขอดูส่วนผสมเค้ก"])("hands %s, a question about what the food contains, to a person", (ask) => expect(answer(ask, SAMPLE)).toEqual({ kind: "person", reason: "sensitive" }));
+  it("hands over, and fails its test, when the shop left an answer empty", () => {
+    const list = SAMPLE.map((qa) => (qa.id === "fee" ? { ...qa, answer: "  " } : qa));
+    expect(got("ค่าส่งกี่บาทคะ", list)).toBe(PERSON);
+    expect(runTests(list).filter((row) => !row.pass).map((row) => row.want)).toEqual(["fee"]);
+  });
   it("uses an answer the visitor added", () => {
     const own = { id: "own-1", question: "ผ่อนชำระได้กี่เดือน", asks: [], answer: "ผ่อนได้ 3 เดือน" };
     expect(got("ผ่อนได้กี่เดือนคะ")).toBe(PERSON);

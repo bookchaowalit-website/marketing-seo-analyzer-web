@@ -13,7 +13,7 @@ const press = (el: Element) => act(async () => { (el as HTMLElement).click(); })
 const submit = (form: string) => act(async () => { host.querySelector(form)!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
 const last = () => host.querySelector(".bd-log")!.lastElementChild!.textContent;
 function type(name: string, value: string) {
-  const el = host.querySelector(`[name="${name}"]`)!;
+  const el = host.querySelector(`[name="${name}"], #bot-${name}`)!;
   const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!;
   act(() => { setter.call(el, value); el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true })); });
 }
@@ -44,7 +44,7 @@ describe("answer bot demo page", () => {
     expect(last()).toContain("ค่าส่งเริ่มต้น 50 บาท");
     expect((host.querySelector('[name="question"]') as HTMLSelectElement).value).toBe("fee");
     expect(host.textContent).toContain("บอทเพิ่งใช้คำตอบนี้");
-    expect((host.querySelector('[name="ask"]') as HTMLInputElement).value).toBe("");
+    expect((host.querySelector("#bot-ask") as HTMLInputElement).value).toBe("");
   });
   it("uses an edited answer on the next question", async () => {
     type("question", "fee");

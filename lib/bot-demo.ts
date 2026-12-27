@@ -71,7 +71,8 @@ export const TESTS: readonly TestCase[] = [
 ];
 
 const ASKS_PERSON = /แอดมิน|พนักงาน|เจ้าของร้าน|คุยกับคน|ขอสายคน|คนจริง/;
-const SENSITIVE = /แพ้|ท้องเสีย|อาหารเป็นพิษ|ป่วย|เบาหวาน|คนท้อง|ตั้งครรภ์|ฟ้อง|รหัสผ่าน|password/i;
+/** Allergies, illness, legal threats and passwords; also what a food contains or leaves out, which people ask because of an allergy. */
+const SENSITIVE = /แพ้|กลูเตน|gluten|แล็กโทส|แลคโตส|ส่วนผสม|ส่วนประกอบ|(?:ไม่มี|ไม่ใส่|ไม่ผสม|ปราศจาก|ไร้|ใส่|ผสม)\s*(?:ถั่ว|นม|ไข่|แป้ง|งา|กุ้ง|ปู|อาหารทะเล|น้ำตาล)|ท้องเสีย|อาหารเป็นพิษ|ป่วย|เบาหวาน|คนท้อง|ตั้งครรภ์|ฟ้อง|รหัสผ่าน|password/i;
 /** Politeness and question endings say nothing about the topic. */
 const FILLER = /ครับผม|ครับ|คับ|ค่ะ|คะ|นะ|จ้า|หน่อย|ไหม|มั้ย|มั๊ย|รบกวน|สอบถาม|อยากทราบ|อยากรู้/g;
 
@@ -102,7 +103,8 @@ export function closest(ask: string, list: readonly Qa[]): { qa: Qa; score: numb
 export function answer(ask: string, list: readonly Qa[]): Reply {
   if (SENSITIVE.test(ask)) return { kind: "person", reason: "sensitive" };
   if (ASKS_PERSON.test(ask)) return { kind: "person", reason: "asked" };
-  const match = closest(ask, list);
+  // An answer the shop left empty is no answer: the question goes to a person.
+  const match = closest(ask, list.filter((qa) => qa.answer.trim()));
   return match && match.score >= THRESHOLD ? { kind: "answer", ...match } : { kind: "person", reason: "unknown" };
 }
 

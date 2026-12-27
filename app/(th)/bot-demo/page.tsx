@@ -114,9 +114,10 @@ export default function BotDemo() {
                 <p key={message.id} className={`bd-msg bd-${message.from}`}><span className="ds-sr">{message.from === "bot" ? "บอท: " : "ลูกค้า: "}</span>{message.text}</p>
               ))}
             </div>
+            {/* The fields have ids, not names: if the script has not loaded, the browser sends no typed text anywhere. */}
             <form className="bd-send" onSubmit={(event) => { event.preventDefault(); send(ask); }}>
               <label className="ds-field">พิมพ์คำถาม
-                <input className="ds-input" name="ask" autoComplete="off" maxLength={MAX_ASK} value={ask} onChange={(event) => setAsk(event.target.value)} placeholder="เช่น เค้กเก็บได้กี่วัน" />
+                <input className="ds-input" id="bot-ask" autoComplete="off" maxLength={MAX_ASK} value={ask} onChange={(event) => setAsk(event.target.value)} placeholder="เช่น เค้กเก็บได้กี่วัน" />
               </label>
               <button type="submit" className="ds-button">ส่ง</button>
             </form>
@@ -150,8 +151,8 @@ export default function BotDemo() {
         <section className="ds-panel" aria-labelledby="own-heading">
           <div className="ds-panel-head"><div><h2 id="own-heading">ใส่คำถามของร้านคุณ</h2><p>เพิ่มสัก 2–3 ข้อ แล้วกลับไปถามในแชต</p></div></div>
           <form className="bd-own" onSubmit={add}>
-            <label className="ds-field">คำถามที่ลูกค้าถามบ่อย<input className="ds-input" name="own-question" autoComplete="off" maxLength={MAX_ASK} value={fresh.question} onChange={(event) => setFresh({ ...fresh, question: event.target.value })} placeholder="เช่น มีหน้าร้านไหม" /></label>
-            <label className="ds-field">คำตอบของร้าน<input className="ds-input" name="own-answer" autoComplete="off" maxLength={MAX_ANSWER} value={fresh.answer} onChange={(event) => setFresh({ ...fresh, answer: event.target.value })} placeholder="เช่น มีครับ อยู่ชั้น 2" /></label>
+            <label className="ds-field">คำถามที่ลูกค้าถามบ่อย<input className="ds-input" id="bot-own-question" autoComplete="off" maxLength={MAX_ASK} value={fresh.question} onChange={(event) => setFresh({ ...fresh, question: event.target.value })} placeholder="เช่น มีหน้าร้านไหม" /></label>
+            <label className="ds-field">คำตอบของร้าน<input className="ds-input" id="bot-own-answer" autoComplete="off" maxLength={MAX_ANSWER} value={fresh.answer} onChange={(event) => setFresh({ ...fresh, answer: event.target.value })} placeholder="เช่น มีครับ อยู่ชั้น 2" /></label>
             <button type="submit" className="ds-button" disabled={list.length >= MAX_QA}>เพิ่ม</button>
           </form>
           <p className="bd-used" role="status">{list.length >= MAX_QA ? `ครบ ${MAX_QA} คำถามแล้ว` : note}</p>
