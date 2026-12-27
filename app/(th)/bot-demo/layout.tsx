@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Thai } from "next/font/google";
+import { ORIGIN } from "@/lib/site";
 import { socialCard } from "@/lib/social-card";
-import "../store-check/store-check.css";
 import "./bot-demo.css";
 
-const thai = Noto_Sans_Thai({ variable: "--font-thai", subsets: ["thai"], display: "swap" });
-const card = socialCard("https://seo-analyzer.bookchaowalit.com");
+const card = socialCard(ORIGIN);
 const title = "ลองบอทตอบแชตร้านค้า | Bookchaowalit";
 const description = "พิมพ์ถามบอทตัวอย่าง แก้คำตอบให้เป็นของร้านคุณ แล้วดูว่าบอทตอบอะไรเอง และส่งเรื่องไหนให้คน ไม่ต้องสมัคร";
 
@@ -18,5 +16,5 @@ export const metadata: Metadata = {
 };
 
 export default function BotDemoLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <div lang="th" className={`${thai.variable} sc bd`}>{children}</div>;
+  return <div className="bd">{children}</div>;
 }

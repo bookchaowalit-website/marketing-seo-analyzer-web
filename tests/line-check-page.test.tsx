@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import LineCheck from "@/app/line-check/page";
+import LineCheck from "@/app/(th)/line-check/page";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -64,6 +64,13 @@ describe("LINE bot check page", () => {
     type("people", "-5");
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("จำนวนเต็ม");
     expect(host.querySelector('input[name="people"]')?.getAttribute("aria-invalid")).toBe("true");
+  });
+  it("keeps the two figures beside the form and folds the later steps away", async () => {
+    expect(host.querySelector(".lc-bar")?.textContent).toBe("34,720 ข้อความต่อเดือน 5,000 บาทดูผล");
+    expect(host.querySelectorAll('.sc-top[aria-label="สิ่งที่ควรทำ"] li')).toHaveLength(3);
+    expect(host.querySelector(".lc-more summary")?.textContent).toBe("ดูวิธีที่เหลืออีก 3 ข้อ");
+    await press(button("ล้างแล้วใส่ของร้านคุณ"));
+    expect(host.querySelector(".lc-bar")?.textContent).toContain("ตอบสองข้อนี้");
   });
   it("copies the result, or offers it to copy by hand", async () => {
     const writeText = vi.fn(async () => {});

@@ -5,7 +5,7 @@
 .lc-use input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--ds-accent); }
 .lc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; gap: 14px; margin-top: 14px; }
 .lc-fields h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
-.lc .ds-field, .lc .ds-stat-note { line-height: 1.5; }
+.lc .ds-field, .lc .ds-stat-note { line-height: 1.6; }
 .lc .ds-stat-value { font-size: clamp(28px, 3.4vw, 38px); }
 .lc-missing { margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.6; }
 .lc-missing:empty { margin: 0; }
@@ -14,4 +14,11 @@
 .lc-facts { display: grid; gap: 10px; margin: 0; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.6; }
 .lc .ds-note a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 8px; }
 #result-heading:focus { outline: none; }
+.lc-more { margin-top: 8px; }
+/* One column: the result is below a long form, so the form ends with its two figures and the way down to the rest. */
+.lc-bar { display: none; }
+@media (max-width: 899px) {
+  .lc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 52px; padding: 8px 12px; border: 2px solid var(--ds-fg); background: var(--seo-hl); color: var(--seo-ink); font-size: 15px; line-height: 1.5; text-decoration: none; }
+  .lc-bar strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+}
 @media print { .lc-form { display: none; } }

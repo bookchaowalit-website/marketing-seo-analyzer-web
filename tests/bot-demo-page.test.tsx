@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import BotDemo from "@/app/bot-demo/page";
+import BotDemo from "@/app/(th)/bot-demo/page";
 import { MAX_QA, SAMPLE } from "@/lib/bot-demo";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

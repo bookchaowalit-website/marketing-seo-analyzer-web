@@ -9,7 +9,7 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { Readable } from "node:stream";
 
-export type FetchProblem = "bad-url" | "blocked" | "unreachable" | "timeout" | "redirects";
+export type FetchProblem = "bad-url" | "blocked" | "unreachable" | "timeout" | "redirects" | "off-limits";
 
 export class SafeFetchError extends Error {
   constructor(readonly problem: FetchProblem) {
@@ -166,13 +166,14 @@ export function decodeBody(data: Buffer, contentType: string): string {
 
 const header = (value: string | string[] | undefined) => (Array.isArray(value) ? value.join(", ") : value ?? "");
 
-export async function safeFetch(target: URL, options: { signal: AbortSignal; maxBytes: number; maxRedirects?: number; policy?: Policy }): Promise<Fetched> {
-  const { signal, maxBytes, maxRedirects = 5, policy = PUBLIC_ONLY } = options;
+export async function safeFetch(target: URL, options: { signal: AbortSignal; maxBytes: number; maxRedirects?: number; policy?: Policy; /** Asked about the address and every redirect before it is opened. */ mayOpen?: (url: URL) => boolean }): Promise<Fetched> {
+  const { signal, maxBytes, maxRedirects = 5, policy = PUBLIC_ONLY, mayOpen } = options;
   let url = target;
   const started = performance.now(); // a visitor waits through every redirect too
   try {
     for (let hop = 0; hop <= maxRedirects; hop += 1) {
       guard(url, policy);
+      if (mayOpen && !mayOpen(url)) throw new SafeFetchError("off-limits");
       const response = await open(url, policy, signal);
       const ms = Math.round(performance.now() - started);
       const status = response.statusCode ?? 0;

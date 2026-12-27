@@ -25,10 +25,18 @@ describe("scanPage", () => {
     expect(scanPage(`<script type="application/ld+json">{oops</script><h1>Open`)).toMatchObject({ brokenSchema: 1, h1: ["Open"] });
   });
   it("stays fast on hostile pages", () => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     for (const piece of ["<h1>", "<a href=\"", "<script>", "<!--", "<", "<a x=' ", "9", "</a", "<title>", "<img alt=", "<template>", "<template></template>"]) scanPage(piece.repeat(Math.floor(1_000_000 / piece.length)));
-    expect(performance.now() - started).toBeLessThan(5000);
-  });
+    // The time grows in line with the page: about 2 seconds alone, 7 on a busy machine with coverage on. Going back over the page would take minutes.
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(20_000);
+  }, 60_000);
+  it("stays fast on a style with a very long run of spaces", () => {
+    const started = process.cpuUsage();
+    // 200 tags of 10,000 spaces fit in the 2 MB that is read; each took a tenth of a second for each rule.
+    for (const style of [`visibility:hidden${" ".repeat(9_900)}x`, `display:none${"\n".repeat(9_900)}!x`]) scanPage(`<p style="${style}">a</p>`.repeat(200));
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(3000);
+    expect(scanPage('<button style="visibility :\n  hidden  ! important ;">x</button>').text).toBe(scanPage('<button style="visibility:hidden!important">x</button>').text);
+  }, 60_000);
   it("decodes entities and leaves unknown ones", () => expect(decodeEntities("&#3585;&#x0E01;&nbsp;&bogus;&#9999999;")).toBe("กก &bogus;&#9999999;"));
 });
 
@@ -41,12 +49,12 @@ describe("robots", () => {
   });
   it("shares one rule list between the crawlers of a group, so a hostile file cannot fill the memory", () => {
     const agents = Array.from({ length: 15_000 }, (_, index) => `User-agent: b${String(index).replace(/\d/g, (digit) => "abcdefghij"[Number(digit)])}`);
-    const started = performance.now();
+    const started = process.cpuUsage();
     const big = parseRobots([...agents, ...Array.from({ length: 15_000 }, (_, index) => `Disallow: /${index}`)].join("\n"));
     expect(big.groups.size).toBe(15_000);
     expect(new Set([...big.groups.values()].flatMap((lists) => [...lists])).size).toBe(1);
     expect([isAllowed(big, "bh", "/14999"), isAllowed(big, "bh", "/x")]).toEqual([false, true]);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(2000);
   });
   it.each(["Googlebot*", "Googlebot/2.1", "GOOGLEBOT"])("reads %s as Googlebot", (name) => expect(isAllowed(parseRobots(`User-agent: *\nAllow: /\nUser-agent: ${name}\nDisallow: /`), "Googlebot", "/")).toBe(false));
   it("adds up the groups that name the same crawler", () => {
@@ -102,9 +110,9 @@ describe("checkStore", () => {
     for (const script of ['<script src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>', "<script>gtag('config', 'G-1')</script>"]) expect(analytics(script), script).toBe("pass");
   });
   it("stays fast on a hostile robots tag and says in the copied report when only a part was read", () => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     page(`<meta name="robots" content="${" ".repeat(19_000)}x">`.repeat(90));
-    expect(performance.now() - started).toBeLessThan(1500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(1500);
     expect(formatStoreReport(page(GOOD, { truncated: true }))).toContain("2 MB แรก");
   });
   it("names the AI services that are shut out", () => {
