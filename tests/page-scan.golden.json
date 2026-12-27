@@ -1,0 +1,732 @@
+{
+ "thai shop page": {
+  "title": "แก้วเซรามิกทำมือ & จานชาม | บ้านดิน",
+  "h1": [
+   "แก้วทำมือ"
+  ],
+  "h2": [
+   "ส่งกี่วัน ถึงไหม?"
+  ],
+  "metas": [
+   {
+    "charset": "utf-8"
+   },
+   {
+    "name": "description",
+    "content": "แก้วเซรามิกทำมือ สั่งวันนี้ส่งพรุ่งนี้"
+   },
+   {
+    "property": "og:title",
+    "content": "แก้ว"
+   }
+  ],
+  "links": [
+   {
+    "rel": "canonical",
+    "href": "https://shop.test/"
+   }
+  ],
+  "images": {
+   "total": 3,
+   "withAlt": 2
+  },
+  "anchors": [
+   {
+    "href": "https://line.me/R/ti/p/@x",
+    "text": "ทัก LINE"
+   },
+   {
+    "href": "/file.pdf",
+    "text": "ดาวน์โหลด",
+    "download": true
+   }
+  ],
+  "buttons": [
+   "เมนู ☰",
+   "หยิบใส่ตะกร้า",
+   "สั่งซื้อ",
+   "ค้นหา"
+  ],
+  "schemaTypes": [
+   "Product",
+   "Offer",
+   "FAQPage",
+   "WebPage"
+  ],
+  "brokenSchema": 0,
+  "schemaPrice": true,
+  "scripts": "https://www.googletagmanager.com/gtag/js?id=G-1\nfbq('init','1');\nimport \"/x.js\"\n{\"price\":390}\n<h1>no</h1>",
+  "code": "fbq('init','1');\n\f\nimport \"/x.js\"",
+  "data": "{\"price\":390}",
+  "loading": false,
+  "saysReview": false,
+  "text": "แก้วทำมือ ส่งกี่วัน ถึงไหม? แก้วฟ้า รายละเอียดสินค้า 390 บาท จัดส่งทั่วไทย รีวิว รีวิวจากลูกค้า ทัก LINE ดาวน์โหลด ☰ หยิบใส่ตะกร้า",
+  "base": "https://shop.test/th/"
+ },
+ "thai page with a thai title and unclosed tags": {
+  "title": "ร้านกาแฟ",
+  "h1": [
+   "กาแฟ เมนู ลาเต้ 60 บาท มอคค่า 70 บาท ร้อน เย็น ดูเมนู แผนที่"
+  ],
+  "h2": [
+   "เมนู ลาเต้ 60 บาท มอคค่า 70 บาท ร้อน เย็น ดูเมนู แผนที่"
+  ],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [
+   {
+    "href": "/menu",
+    "text": "ดูเมนู"
+   },
+   {
+    "href": "/map",
+    "text": "แผนที่"
+   }
+  ],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "กาแฟ เมนู ลาเต้ 60 บาท มอคค่า 70 บาท ร้อน เย็น ดูเมนู แผนที่"
+ },
+ "head, meta, link and base": {
+  "title": "A B <c>",
+  "h1": [],
+  "h2": [],
+  "metas": [
+   {
+    "name": "Description",
+    "content": "x > y"
+   }
+  ],
+  "links": [
+   {
+    "rel": "stylesheet",
+    "href": "/a.css"
+   }
+  ],
+  "images": {
+   "total": 1,
+   "withAlt": 1
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "x",
+  "base": ""
+ },
+ "structured data: broken, prices, nested types": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [
+   "Product",
+   "Offer"
+  ],
+  "brokenSchema": 1,
+  "schemaPrice": true,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": ""
+ },
+ "scripts: src, inline, module, data, other types": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "/a.js\none()\ntwo()\nthree()\nfour()\n{\"a\":1}\n{}\nvar s = \"</scr\" + \"ipt>\";",
+  "code": "one()\n\f\ntwo()\n\f\nthree()\n\f\nvar s = \"</scr\" + \"ipt>\";",
+  "data": "{\"a\":1}",
+  "loading": false,
+  "saysReview": false,
+  "text": ""
+ },
+ "headings, links and buttons with labels": {
+  "title": "",
+  "h1": [
+   "Shop Hello world"
+  ],
+  "h2": [
+   "One",
+   "Two"
+  ],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [
+   {
+    "href": "/x",
+    "text": "link text"
+   },
+   {
+    "href": "",
+    "text": "no href"
+   },
+   {
+    "href": "/y",
+    "text": "a link"
+   },
+   {
+    "href": "/z",
+    "text": "z"
+   }
+  ],
+  "buttons": [
+   "press",
+   "Buy now"
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "Hello world One Two link text no href press a link Buy now Sold out Gone z"
+ },
+ "disabled fieldset with a legend": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [
+   {
+    "href": "/a",
+    "text": "a link"
+   }
+  ],
+  "buttons": [
+   "in legend",
+   "after",
+   "plain"
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "in legend blocked a link second legend after plain"
+ },
+ "loading placeholders": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": true,
+  "saysReview": false,
+  "text": ""
+ },
+ "loading: nuxt, skeleton and aria-busy, and the hidden ones": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": true,
+  "saysReview": false,
+  "text": "more"
+ },
+ "review wording": {
+  "title": "",
+  "h1": [],
+  "h2": [
+   "Reviews"
+  ],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [
+   "Review order"
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": true,
+  "text": "Review Cart was easy to use Review your cart Review order 5 Reviews Reviews my review text"
+ },
+ "review label alone": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [
+   "Review cart"
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "Review cart Review bag"
+ },
+ "paragraphs, lists, definition lists and headings close each other": {
+  "title": "",
+  "h1": [
+   "one two three four"
+  ],
+  "h2": [
+   "two"
+  ],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "a b c 1 2 x 3 tdt2 one two three four"
+ },
+ "tables": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "outside cap h h2 1 2 inner xyz"
+ },
+ "select, option, forms": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [
+   "b"
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "abc innested b x"
+ },
+ "misnested styling": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [
+   {
+    "href": "/a",
+    "text": "x block"
+   }
+  ],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "bold both italic plain x block after u cell moredeep text"
+ },
+ "details, dialog, summary and hidden": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [
+   "hidden btn"
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "a hidden btn bshownclosedopened h shown x stu"
+ },
+ "template, math, svg, xmp, noscript": {
+  "title": "",
+  "h1": [
+   "visible"
+  ],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "visible x page tag <b>shown as written</b>"
+ },
+ "xhtml self-closing tags": {
+  "title": "",
+  "h1": [
+   ""
+  ],
+  "h2": [],
+  "metas": [
+   {
+    "name": "a",
+    "content": "b"
+   }
+  ],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [
+   {
+    "href": "/x",
+    "text": ""
+   }
+  ],
+  "buttons": [
+   ""
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "after text x y"
+ },
+ "same page read as html": {
+  "title": "",
+  "h1": [
+   "after textignored"
+  ],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [
+   {
+    "href": "/x",
+    "text": "textignored"
+   }
+  ],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "after textignored"
+ },
+ "comments, entities, stray angle brackets and odd tags": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "a < b <3 & <>\"' AB&#0;&#1114112;&bogus; <1>x</ >y"
+ },
+ "unterminated things": {
+  "title": "",
+  "h1": [
+   "Open"
+  ],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "Open"
+ },
+ "unterminated script": {
+  "title": "",
+  "h1": [
+   "a"
+  ],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "var x = 1;",
+  "code": "var x = 1;",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "a"
+ },
+ "unterminated comment": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "a"
+ },
+ "a long label": {
+  "title": "",
+  "h1": [
+   "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก"
+  ],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [
+   {
+    "href": "/x",
+    "text": "y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y "
+   }
+  ],
+  "buttons": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y y bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+ },
+ "empty page": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": ""
+ },
+ "only text": {
+  "title": "",
+  "h1": [],
+  "h2": [],
+  "metas": [],
+  "links": [],
+  "images": {
+   "total": 0,
+   "withAlt": 0
+  },
+  "anchors": [],
+  "buttons": [],
+  "schemaTypes": [],
+  "brokenSchema": 0,
+  "schemaPrice": false,
+  "scripts": "",
+  "code": "",
+  "data": "",
+  "loading": false,
+  "saysReview": false,
+  "text": "สวัสดี ชาวโลก"
+ }
+}
