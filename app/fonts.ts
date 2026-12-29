@@ -1,6 +1,23 @@
-import { Archivo, IBM_Plex_Mono, Noto_Sans_Thai } from "next/font/google";
+import { preload } from "react-dom";
+import "./fonts.css";
 
 // Highlighter-on-print type (see DESIGN.md): Archivo with its width axis for the wide, heavy headings, Plex Mono for pasted HTML.
-export const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"], display: "swap" });
-export const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400"], display: "swap" });
-export const thai = Noto_Sans_Thai({ variable: "--font-thai", subsets: ["thai"], display: "swap" });
+export const archivo = {
+  variable: "ff-archivo",
+  preload: ["/fonts/archivo-latin.4c98b9d4.woff2"],
+};
+export const plexMono = {
+  variable: "ff-plex-mono",
+  preload: ["/fonts/ibm-plex-mono-latin.52de7009.woff2"],
+};
+export const thai = {
+  variable: "ff-thai",
+  preload: ["/fonts/noto-sans-thai-thai.0558c764.woff2"],
+};
+
+/** Asks for the main files before the CSS is read. Call it in the layout with the fonts the page uses. */
+export function preloadFonts(...fonts: { readonly preload: readonly string[] }[]) {
+  for (const href of fonts.flatMap((font) => font.preload)) {
+    preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
+}

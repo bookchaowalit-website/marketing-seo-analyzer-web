@@ -9,7 +9,7 @@ lives at the end of `app/globals.css` (token overrides and a few `.ds-*` refinem
 **One line:** a printed audit marked up with a fluorescent pen: white paper, black ink, wide heavy Archivo,
 yellow, green and pink marker marks.
 
-- **Fonts** (`next/font` in `app/layout.tsx`): Archivo with its width axis (headings set wide and heavy, uppercase
+- **Fonts** (`app/fonts.ts`, files in `public/fonts`): Archivo with its width axis (headings set wide and heavy, uppercase
   for the title, brand, stat labels and the button; body at normal width), IBM Plex Mono for the pasted HTML.
 - **Palette** (light / dark; WCAG ratios): paper `#ffffff` / `#0d0d0d`, panels `#ffffff` / `#141414`, ink `#0a0a0a` /
   `#f5f5f0` (19.8 / 16.8), muted `#4d4d4d` / `#b3b3ad` (8.5 / 8.7 on panels), links and button `#0a0a0a` / `#f2ff3b`

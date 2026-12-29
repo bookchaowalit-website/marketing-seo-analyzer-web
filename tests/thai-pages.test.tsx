@@ -12,8 +12,6 @@ import { metadata as store } from "@/app/(th)/store-check/layout";
 import { compareScore, forgetScores, remember } from "@/lib/store-history";
 import { sampleReport } from "@/lib/store-sample";
 
-vi.mock("next/font/google", () => { const font = () => ({ variable: "font", className: "font" }); return { Archivo: font, IBM_Plex_Mono: font, Noto_Sans_Thai: font }; });
-
 describe("language and address of each page", () => {
   it("says the language on <html>, where search engines and screen readers read it", () => {
     expect(renderToStaticMarkup(<ThaiLayout>x</ThaiLayout>)).toMatch(/^<html lang="th"/);
