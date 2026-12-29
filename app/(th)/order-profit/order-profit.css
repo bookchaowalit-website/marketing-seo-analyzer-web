@@ -1,0 +1,10 @@
+/* Order profit: the form and the narrow-screen bar are the LINE check's (line-check.css); only one column and the cost table are here. */
+.op-fields { display: grid; gap: 14px; margin-bottom: 16px; }
+.op-field-error { padding: 6px 10px; background: var(--ds-red-bg); color: var(--ds-red); font-size: 14px; font-weight: 600; line-height: 1.6; }
+.op-costs { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 15px; line-height: 1.6; }
+.op-costs caption { padding-bottom: 6px; font-weight: 700; text-align: left; }
+.op-costs th, .op-costs td { padding: 10px 0; border-bottom: 1px dashed var(--ds-field-line); text-align: left; vertical-align: top; }
+.op-costs th { padding-right: 12px; font-weight: 500; }
+.op-costs td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.op-costs tr[data-most] th { font-weight: 700; }
+.op-costs tr[data-most] th span { display: inline-block; margin-left: 8px; padding: 0 6px; background: var(--seo-hl); color: var(--seo-ink); font-size: 13px; }

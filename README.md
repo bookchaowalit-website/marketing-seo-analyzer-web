@@ -7,6 +7,10 @@ Paste an HTML snapshot and get eight basic SEO checks (title, title length, meta
 
 **LINE bot check** (`/line-check`, in Thai): works out whether a LINE bot passes the free 25,000 Reply API messages a month
 that start on 1 February 2027, what it costs, and what to cut first. Everything is worked out in the browser.
+**Order profit** (`/order-profit`, in Thai): what is left of one marketplace order after cost of goods, the marketplace charge,
+ads, packing and shipping, and returns, and which of them takes the most. No example figures; nothing is sent or stored. The
+return assumptions are written on the page (`lib/order-profit.ts`).
+
 Built on the Dashboard shell (see `DASHBOARD.md`).
 
 Live: https://seo-analyzer.bookchaowalit.com (Vercel Git deploy: a push to `main` starts a production deploy).

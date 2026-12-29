@@ -12,6 +12,9 @@ Since 2026-12-23 there is also **Store check** at `/store-check`: a Thai page fo
 Since 2026-12-25 there is **LINE bot check** at `/line-check`: a Thai calculator for LINE's new Reply API prices (from 1 February 2027).
 It is the free first step towards the LINE bot care service, and tests whether bot owners want help with the change.
 
+Since 2026-12-28 there is **Order profit** at `/order-profit`: a Thai page where a marketplace seller sees the money left on one order.
+It works only from the seller's own figures, sends and stores nothing, and is not tax or accounting advice.
+
 ## Who it is for
 
 A portfolio visitor who wants a quick sanity check of a page snapshot; and, for Store check, the owner of a Thai online shop with its own website who does not know what to fix first. It is the free first step towards the paid SEO work.
