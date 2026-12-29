@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { archivo, plexMono } from "../fonts";
+import { archivo, plexMono, preloadFonts } from "../fonts";
 import "../globals.css";
 import { ORIGIN } from "@/lib/site";
 import { socialCard } from "@/lib/social-card";
@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  preloadFonts(archivo, plexMono);
   return (
     <html lang="en" className={`${archivo.variable} ${plexMono.variable}`}>
       <body>

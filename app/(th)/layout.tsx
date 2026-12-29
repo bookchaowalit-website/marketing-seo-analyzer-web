@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { archivo, plexMono, thai } from "../fonts";
+import { archivo, plexMono, thai, preloadFonts } from "../fonts";
 import "../globals.css";
 import "./thai.css";
 import { ORIGIN } from "@/lib/site";
@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 
 /** A root layout of its own, so the Thai pages say lang="th" on <html>: search engines, translators and screen readers read it there. */
 export default function ThaiLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  preloadFonts(archivo, plexMono, thai);
   return (
     <html lang="th" className={`${archivo.variable} ${plexMono.variable} ${thai.variable}`}>
       <body className="sc">{children}</body>

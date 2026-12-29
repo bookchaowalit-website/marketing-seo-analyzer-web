@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { archivo, thai } from "./fonts";
+import { archivo, thai, preloadFonts } from "./fonts";
 import "./globals.css";
 import "./(th)/thai.css";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "ไม่พบหน้านี้
 
 /** With two root layouts there is no single one to wrap an unknown address, so this page brings its own <html> (next.config.ts, globalNotFound). */
 export default function GlobalNotFound() {
+  preloadFonts(archivo, thai);
   return (
     <html lang="th" className={`${archivo.variable} ${thai.variable}`}>
       <body className="sc">
