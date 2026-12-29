@@ -1,0 +1,22 @@
+/* Answer bot demo: shares the Store check look (store-check.css); only the chat and the shop side are here. */
+.bd .ds-field, .bd .bd-msg, .bd-facts, .bd .ds-callout, .bd .ds-callout span, .bd .ds-panel-head p, .bd .ds-plain { line-height: 1.6; }
+.bd h3 { margin: 18px 0 8px; font-size: 17px; font-weight: 700; line-height: 1.5; }
+.bd .bd-gap { margin-top: 14px; }
+.bd textarea.ds-input { min-height: 118px; height: 118px; font-family: inherit; font-size: 16px; line-height: 1.6; }
+.bd-log { display: flex; flex-direction: column; gap: 10px; height: 360px; padding: 14px; overflow-y: auto; border: 2px solid var(--ds-field-line); }
+.bd-msg { max-width: 85%; margin: 0; padding: 10px 14px; font-size: 16px; overflow-wrap: anywhere; }
+.bd-bot { align-self: flex-start; border: 2px solid var(--ds-fg); }
+.bd-customer { align-self: flex-end; background: var(--seo-hl); color: var(--seo-ink); }
+.bd-send { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; margin-top: 14px; }
+.bd-try { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; padding: 0; list-style: none; }
+.bd-try .ds-plain { min-height: 44px; text-align: left; }
+.bd-used { min-height: 26px; margin: 8px 0 0; font-size: 15px; font-weight: 700; line-height: 1.6; }
+.bd-wait, .bd-tests { margin: 0; padding: 0; list-style: none; }
+.bd-wait { max-height: 190px; overflow-y: auto; }
+.bd-wait li, .bd-tests li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 10px 0; border-bottom: 1px dashed var(--ds-field-line); font-size: 15px; line-height: 1.6; }
+.bd-wait li > span:first-child, .bd-tests li > span:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.bd-got { display: block; color: var(--ds-muted); }
+.bd-own { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: end; gap: 14px; }
+.bd-own .ds-button { justify-self: start; }
+.bd-facts { display: grid; gap: 10px; margin: 0; padding-left: 20px; list-style: disc; font-size: 16px; }
+@media (min-width: 900px) { .bd-tests { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } }

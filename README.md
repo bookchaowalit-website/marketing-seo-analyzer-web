@@ -9,6 +9,9 @@ Paste an HTML snapshot and get eight basic SEO checks (title, title length, meta
 that start on 1 February 2027, what it costs, and what to cut first. Everything is worked out in the browser.
 Built on the Dashboard shell (see `DASHBOARD.md`).
 
+**Answer bot demo** (`/bot-demo`, in Thai): a made-up shop whose bot sends only approved answers and hands everything else to a person.
+Visitors can edit answers, add their own questions and run the 20-question hand-over test. No AI model; everything stays in the browser.
+
 Live: https://seo-analyzer.bookchaowalit.com (Vercel Git deploy: a push to `main` starts a production deploy).
 
 ## What it does not do
@@ -41,6 +44,7 @@ scan on every push and PR to `main`.
 - `app/api/mcp/route.ts`: stateless JSON-RPC endpoint with `analyze_html` and `get_sample`.
 - `app/(en)/`, `app/(th)/`: two root layouts, so `<html lang>` is right on every page. `app/global-not-found.tsx` is the Thai 404 (`experimental.globalNotFound`); `components/thai-frame.tsx` holds the Thai top bar and footer.
 - `app/(th)/line-check/`, `lib/line-check.ts`: the LINE bot check. LINE's prices, the source link and the date they were read are constants at the top of the lib file; change them with the tests when LINE changes its announcement.
+- `app/(th)/bot-demo/`, `lib/bot-demo.ts`: the answer bot demo. The matcher shares letter pairs between questions; keep `THRESHOLD` high enough that unknown questions go to a person (`tests/bot-demo.test.ts` has phrasings it was not tuned on).
 - `app/(th)/store-check/`, `app/api/store-check/route.ts`: the Store check page and its endpoint (10 checks a minute per visitor and server instance). `lib/store-history.ts` keeps past scores in the visitor's own browser.
 - `lib/safe-fetch.ts`: opens a stranger's link safely: public addresses only, checked again at connect time and on every redirect, with size and time caps.
 - `lib/page-scan.ts`, `lib/robots.ts`: one-pass HTML reader and robots.txt rules. `lib/store-check.ts`: the 20 checks, weights and Thai text. `lib/run-check.ts` ties them together.
