@@ -44,7 +44,7 @@ export default function StoreCheck() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ report: StoreReport; sample: boolean; past: string } | null>(null);
   // A finished check counts once per result (sales_demo_start), only when the visitor allowed analytics.
-  useEffect(() => { if (result) trackSales(SALES_EVENTS.check, "store-check"); }, [result]);
+  useEffect(() => { if (result && !result.sample) trackSales(SALES_EVENTS.check, "store-check"); }, [result]);
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   const [forgotten, setForgotten] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
