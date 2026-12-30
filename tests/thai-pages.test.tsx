@@ -44,6 +44,11 @@ describe("past scores", () => {
     remember(at(90, "https://other.example/"));
     expect(compareScore(remember(at(62), new Date("2026-12-20T03:00:00Z")), 62)).toBe("ตรวจครั้งก่อน 1 ธ.ค. 2569 ได้ 50 คะแนน ครั้งนี้ดีขึ้น 12");
     expect(compareScore(remember(at(60)), 60)).toContain("ลดลง 2");
+    // An empty "?" at the end is the same page.
+    expect(remember(at(60, `${at(60).url}?`)).length).toBeGreaterThan(0);
+    // A "?" inside a question belongs to it.
+    remember(at(70, "https://shop.example/s?q=boots?"));
+    expect(remember(at(70, "https://shop.example/s?q=boots"))).toEqual([]);
     expect(compareScore(remember(at(60)), 60)).toContain("เท่าเดิม");
   });
   it("counts one page once, whichever part of it the link points at", () => {

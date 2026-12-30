@@ -118,6 +118,11 @@ describe("runCheck", () => {
     expect([state(report, "indexable"), state(report, "sitemap"), state(report, "ai-access")]).toEqual(["na", "na", "na"]);
   });
 
+  it("does not count a bot check served as the sitemap against the shop", async () => {
+    const report = await check(await site({ "/": [200, "<title>x</title>"], "/robots.txt": [200, "User-agent: *\nAllow: /", "text/plain"], "/sitemap.xml": [200, "<!doctype html><title>Just a moment...</title>"] }));
+    expect(state(report, "sitemap")).toBe("na");
+  });
+
   it("takes a sitemap named in robots.txt, and ignores an HTML page served as robots.txt", async () => {
     expect(state(await check(await site({ "/": [200, "<title>x</title>"], "/robots.txt": [200, "Sitemap: https://a.com/s.xml", "text/plain"] })), "sitemap")).toBe("pass");
     server?.close();

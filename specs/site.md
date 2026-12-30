@@ -27,7 +27,7 @@ tests already hold; it adds no new promise. A named test checks the main part of
 ### AC-03 A page that cannot be scored
 
 - **Given / when:** The page is missing, refuses the check, is a bot wall or is not HTML.
-- **Then:** No score is given; the reason is named. A robots.txt or sitemap that answers with a server error is not counted against the shop; a bot wall served as `/sitemap.xml` with status 200 still counts as a missing sitemap.
+- **Then:** No score is given; the reason is named. A robots.txt or sitemap that answers with a server error or a known bot wall is not counted against the shop.
 - **Checked by:**
   - `tests/safe-fetch.test.ts`: "explains pages it cannot score"
   - `tests/safe-fetch.test.ts`: "does not blame the shop for files it could not read"
@@ -55,7 +55,7 @@ tests already hold; it adds no new promise. A named test checks the main part of
 ### AC-06 Past scores stay in the browser
 
 - **Given / when:** The visitor checks the same page again, deletes the kept scores, or the browser refuses storage.
-- **Then:** The new score is compared with the last one kept in this browser for the same address, ignoring a `#` part (an added empty `?` counts as another address). Deleting removes them, the sample is never kept, and the check still works when storage is broken or refused.
+- **Then:** The new score is compared with the last one kept in this browser for the same address, ignoring a `#` part and an empty `?` at the end. Deleting removes them, the sample is never kept, and the check still works when storage is broken or refused.
 - **Checked by:**
   - `tests/store-check-page.test.tsx`: "compares a second check with the first, forgets on request, and never keeps the sample"
   - `tests/thai-pages.test.tsx`: "keeps a bounded list and can forget it"

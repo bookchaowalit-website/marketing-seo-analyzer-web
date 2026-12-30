@@ -20,7 +20,7 @@ function read(): History {
 }
 
 /** One page is one entry, whichever part of it the link points at. */
-const pageOf = (url: string) => url.split("#")[0];
+const pageOf = (url: string) => url.split("#")[0].replace(/^([^?]*)\?$/, "$1"); // an empty "?" is no question
 
 export const hasScores = (): boolean => Object.keys(read()).length > 0;
 
@@ -28,8 +28,9 @@ export const hasScores = (): boolean => Object.keys(read()).length > 0;
 export function remember(report: StoreReport, now = new Date()): PastScore[] {
   const history = read();
   const page = pageOf(report.url);
-  const before = history[page] ?? [];
-  const rest = Object.entries(history).filter(([url]) => url !== page).slice(-(PAGES - 1));
+  // An address kept with its empty "?" (before 2027) is found by what it means now.
+  const before = Object.entries(history).filter(([url]) => pageOf(url) === page).flatMap(([, scores]) => scores).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const rest = Object.entries(history).filter(([url]) => pageOf(url) !== page).slice(-(PAGES - 1));
   try {
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...rest, [page, [...before, { at: now.toISOString(), score: report.score }].slice(-PER_PAGE)]])));
   } catch { /* full or refused: the check still works, only without a past */ }
