@@ -26,7 +26,7 @@ A portfolio visitor who wants a quick sanity check of a page snapshot; and, for 
 3. Copy the report as text, or reset the sample.
 4. Store check can go on to at most 4 more pages of the same shop that the first page links to, on the visitor's press. Each page is its own check and counts towards the same limit of 10 a minute; a page is opened only inside the shop and where robots.txt allows it, checked again at every redirect; links to a cart, sign-in or file are left out. It lists the score of each page and what fails on more than one.
 5. `/api/mcp` answers JSON-RPC with `analyze_html` (the same checks on HTML in the request, up to 200,000 characters) and `get_sample`; there is no crawl tool, and unknown tools and methods get JSON-RPC errors.
-6. Front-end and server errors go to Sentry (errors only, personal data stripped) when `NEXT_PUBLIC_SENTRY_DSN` is set.
+6. Front-end and server errors go to Sentry (no tracing; user and request fields are removed, free text is not searched) when `NEXT_PUBLIC_SENTRY_DSN` is set.
 
 ## What does not work (and must not be claimed)
 

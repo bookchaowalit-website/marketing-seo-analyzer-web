@@ -75,7 +75,7 @@ tests already hold; it adds no new promise. A named test checks the main part of
 ### AC-08 MCP endpoint
 
 - **Given / when:** A client calls `/api/mcp`.
-- **Then:** `analyze_html` runs the page's checks on the HTML in the request, up to 200,000 characters. Missing or longer input, unknown tools and methods and broken JSON get JSON-RPC errors. There is no crawl tool.
+- **Then:** `analyze_html` runs the page's checks on the HTML in the request, up to 200,000 characters (UTF-16 code units, so an emoji counts as two). Missing or longer input, unknown tools and methods and broken JSON get JSON-RPC errors. There is no crawl tool.
 - **Checked by:**
   - `tests/mcp.test.ts`: "analyze_html runs the page's checks on the given snapshot"
   - `tests/mcp.test.ts`: "rejects a missing or oversized html argument"
@@ -89,7 +89,7 @@ tests already hold; it adds no new promise. A named test checks the main part of
   - `tests/thai-pages.test.tsx`: "sends a lost visitor to the three tools, in Thai"
 - **Not caught by a test:** the 404 status of the built site. Check it by hand after a deploy.
 
-### AC-10 Error reports carry no request or user data
+### AC-10 Request and user fields are removed from error reports
 
 - **Given / when:** The page or the server fails.
 - **Then:** With no Sentry address, reporting is switched off. With one: User, request data, breadcrumbs and extra context are removed from each error, and query strings of addresses in its text are cut. Free text is not searched for personal data. The SDK's own session and delivery reports do not pass this filter. Errors raised inside the SDK itself skip it too. Local variables in exception stack frames are also removed.
