@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { AnalyticsConsent } from "@/components/analytics-consent";
+import { SALES_EVENTS, trackSales } from "@/lib/analytics";
 import { Pill, Segmented, Stat, type Tone } from "@/components/dashboard-shell";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
 import { CONTACT } from "@/lib/site";
@@ -58,6 +60,7 @@ export default function LineCheck() {
     <div className="ds">
       <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
       <ThaiTop name="เช็กบอท LINE" />
+      <AnalyticsConsent page="line-check" />
       <main id="main" tabIndex={-1} className="ds-main">
         <div className="ds-head">
           <div>
@@ -96,7 +99,7 @@ export default function LineCheck() {
               <p className="lc-missing" role="status">{result.missing.length ? `ใส่ให้ครบก่อน: ${result.missing.map((id) => FIELDS[id]).join(", ")}` : ""}</p>
             </fieldset>
             {/* In one column the result sits below this form: show its figures here, and jump (and move focus) down to it. */}
-            <a className="lc-bar" href="#result-heading"><span>{counted ? <><b>{n(result.total)}</b> ข้อความต่อเดือน <b>{n(result.baht)}</b> บาท</> : TITLE[result.verdict]}</span><strong>ดูผล</strong></a>
+            <a className="lc-bar" href="#result-heading" onClick={() => trackSales(SALES_EVENTS.check, "line-check")}><span>{counted ? <><b>{n(result.total)}</b> ข้อความต่อเดือน <b>{n(result.baht)}</b> บาท</> : TITLE[result.verdict]}</span><strong>ดูผล</strong></a>
           </section>
 
           <section className="ds-panel" aria-labelledby="result-heading">
@@ -148,7 +151,7 @@ export default function LineCheck() {
         <section className="ds-panel sc-noprint" aria-labelledby="help-heading">
           <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยดูบอท</h2><p>คัดลอกผลแล้วส่งมาได้ ผมช่วยดูว่าข้อความไหนลดได้ และเล่าให้ฟังก่อนว่าต้องทำอะไรบ้าง</p></div></div>
           <div className="ds-actions">
-            <a className="ds-button" href={CONTACT}>ส่งผลมาคุย</a>
+            <a className="ds-button" href={CONTACT} onClick={() => trackSales(SALES_EVENTS.contact, "line-check")}>ส่งผลมาคุย</a>
           </div>
         </section>
 
