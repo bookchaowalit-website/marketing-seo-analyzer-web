@@ -20,6 +20,7 @@ export function ThaiFoot() {
     <footer className="ds-foot">
       <Link href="/store-check">ตรวจร้านออนไลน์</Link>
       <Link href="/line-check">เช็กบอท LINE</Link>
+      <Link href="/profit-check">กำไรต่อออเดอร์</Link>
       <a href={CONTACT}>ติดต่อ</a>
       <a href="https://bookchaowalit.com/privacy">ความเป็นส่วนตัว</a>
       <a href={SOURCE}>ซอร์สโค้ด</a>
