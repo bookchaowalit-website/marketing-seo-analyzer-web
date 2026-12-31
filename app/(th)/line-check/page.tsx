@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnalyticsConsent } from "@/components/analytics-consent";
 import { SALES_EVENTS, trackSales } from "@/lib/analytics";
 import { Pill, Segmented, Stat, type Tone } from "@/components/dashboard-shell";
@@ -31,6 +31,14 @@ export default function LineCheck() {
   const badge = BADGE[result.verdict];
   const counted = badge !== null && result.verdict !== "none";
   const text = formatLineReport(result, sample);
+  // The result follows the typing, so a finished check counts once per visit: every figure filled in, none from the sample.
+  const finished = badge !== null && !sample;
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!finished || checked.current) return;
+    checked.current = true;
+    trackSales(SALES_EVENTS.check, "line-check");
+  }, [finished]);
   const todo = steps(result);
 
   const change = (next: Answers, stillSample = untouched) => {
@@ -99,7 +107,7 @@ export default function LineCheck() {
               <p className="lc-missing" role="status">{result.missing.length ? `ใส่ให้ครบก่อน: ${result.missing.map((id) => FIELDS[id]).join(", ")}` : ""}</p>
             </fieldset>
             {/* In one column the result sits below this form: show its figures here, and jump (and move focus) down to it. */}
-            <a className="lc-bar" href="#result-heading" onClick={() => trackSales(SALES_EVENTS.check, "line-check")}><span>{counted ? <><b>{n(result.total)}</b> ข้อความต่อเดือน <b>{n(result.baht)}</b> บาท</> : TITLE[result.verdict]}</span><strong>ดูผล</strong></a>
+            <a className="lc-bar" href="#result-heading"><span>{counted ? <><b>{n(result.total)}</b> ข้อความต่อเดือน <b>{n(result.baht)}</b> บาท</> : TITLE[result.verdict]}</span><strong>ดูผล</strong></a>
           </section>
 
           <section className="ds-panel" aria-labelledby="result-heading">
