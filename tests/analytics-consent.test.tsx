@@ -59,6 +59,16 @@ describe("sales analytics consent (G1, G3, G4)", () => {
     expect(document.cookie).toContain("sales-analytics-consent=denied");
   });
 
+  it("G3: Decline also stops a request that is still waiting", async () => {
+    mount();
+    await press(button("อนุญาต")!);
+    const { signal } = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(signal?.aborted).toBe(false);
+    await press(button("ตั้งค่าการวัดผล")!);
+    await press(button("ไม่อนุญาต")!);
+    expect(signal?.aborted).toBe(true);
+  });
+
   it("Allow sends one page view with only the fixed fields (G4)", async () => {
     mount("line-check");
     await press(button("อนุญาต")!);

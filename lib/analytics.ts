@@ -33,17 +33,25 @@ export function readConsent(): Consent {
   return "unknown";
 }
 
+// Requests that have not gone out yet: Decline stops them too.
+let pending = new AbortController();
+
 export function writeConsent(value: "granted" | "denied"): void {
   if (typeof document === "undefined") return;
+  if (value === "denied") {
+    pending.abort();
+    pending = new AbortController();
+  }
   const secure = typeof location !== "undefined" && location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${CONSENT_COOKIE}=${value}; Path=/; Max-Age=${ONE_YEAR_S}; SameSite=Lax${secure}`;
   window.dispatchEvent(new Event("sales-consent-change"));
 }
 
-// Sends one event when analytics is on and the visitor said yes. A failure is swallowed: it never reaches the page.
-export function trackSales(event: SalesEvent, page: SalesPage): void {
+// Sends one event when analytics is on and the visitor said yes, and says whether it did. A failure is swallowed: it
+// never reaches the page. As with any request, PostHog's server sees the visitor's IP address; the event asks it not to keep it.
+export function trackSales(event: SalesEvent, page: SalesPage): boolean {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
-  if (!key || readConsent() !== "granted") return;
+  if (!key || readConsent() !== "granted") return false;
   const host = (process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim() || DEFAULT_HOST).replace(/\/+$/, "");
   const body = JSON.stringify({
     api_key: key,
@@ -64,5 +72,7 @@ export function trackSales(event: SalesEvent, page: SalesPage): void {
     headers: { "content-type": "application/json" },
     body,
     keepalive: true,
+    signal: pending.signal,
   }).catch(() => {});
+  return true;
 }

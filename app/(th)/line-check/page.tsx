@@ -31,13 +31,12 @@ export default function LineCheck() {
   const badge = BADGE[result.verdict];
   const counted = badge !== null && result.verdict !== "none";
   const text = formatLineReport(result, sample);
-  // The result follows the typing, so a finished check counts once per visit: every figure filled in, none from the sample.
-  const finished = badge !== null && !sample;
+  // The result follows the typing, so a finished check counts once per visit: every figure filled in and valid, none from the sample.
+  const finished = badge !== null && !sample && result.bad.length === 0;
   const checked = useRef(false);
   useEffect(() => {
     if (!finished || checked.current) return;
-    checked.current = true;
-    trackSales(SALES_EVENTS.check, "line-check");
+    checked.current = trackSales(SALES_EVENTS.check, "line-check");
   }, [finished]);
   const todo = steps(result);
 

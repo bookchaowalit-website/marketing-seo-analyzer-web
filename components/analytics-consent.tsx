@@ -46,8 +46,8 @@ export function AnalyticsConsent({ page }: { page: SalesPage }) {
   }
 
   return (
-    <section aria-label="การวัดผลหน้านี้" className="ds-note" style={{ width: "min(1120px, 100%)", margin: "0 auto", padding: "16px clamp(16px, 4vw, 32px) 0" }}>
-      <p>ขอนับการเข้าชมและการกดปุ่มในหน้านี้ เพื่อปรับปรุงเครื่องมือ คุณปฏิเสธได้และยังใช้เครื่องมือได้ตามปกติ</p>
+    <section aria-label="การวัดผล" className="ds-note" style={{ width: "min(1120px, 100%)", margin: "0 auto", padding: "16px clamp(16px, 4vw, 32px) 0" }}>
+      <p>ขอนับการเข้าชมและการใช้หน้าตรวจร้านกับหน้าเช็กบอท LINE ผ่านบริการ PostHog ในยุโรป เพื่อปรับปรุงเครื่องมือ เราไม่ส่งสิ่งที่คุณพิมพ์ คุณปฏิเสธได้และยังใช้เครื่องมือได้ตามปกติ</p>
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
         <button type="button" className={BUTTON} style={SIZE} aria-pressed={consent === "denied"} onClick={() => choose("denied")}>
           ไม่อนุญาต
