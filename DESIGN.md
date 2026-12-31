@@ -26,4 +26,4 @@ yellow, green and pink marker marks.
 
 `/store-check`, `/line-check` and the 404 share `app/(th)/thai.css`: Noto Sans Thai beside Archivo, taller lines for vowels
 and tone marks, no letter spacing. The first screen of a tool shows a sample result, named as one, so a visitor sees what
-they get before typing. Every result ends with one filled button to a person.
+they get before typing. Every result ends with one filled button to the service or a person.

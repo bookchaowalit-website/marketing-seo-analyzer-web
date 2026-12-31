@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Pill, Segmented, Stat, type Tone } from "@/components/dashboard-shell";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
-import { CONTACT } from "@/lib/site";
+import { CONTACT, serviceLink } from "@/lib/site";
 import { ASSUMES, CHECKED_ON, DAYS, EMPTY, FIELDS, FREE_MESSAGES, MAX_COUNT, REGISTER_NEWS_URL, REGISTER_URL, SAMPLE, SOURCE_URL, TITLE, UNLIMITED_BAHT, USES, checkLine, fieldsOf, formatLineReport, steps, type Answers, type FieldId, type Mode, type UseId, type Verdict } from "@/lib/line-check";
 
 const BADGE: Record<Verdict, { tone: Tone; label: string } | null> = {
@@ -57,7 +57,7 @@ export default function LineCheck() {
   return (
     <div className="ds">
       <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
-      <ThaiTop name="เช็กบอท LINE" />
+      <ThaiTop name="เช็กบอท LINE" tool="line-check" section="chatbot" />
       <main id="main" tabIndex={-1} className="ds-main">
         <div className="ds-head">
           <div>
@@ -149,6 +149,7 @@ export default function LineCheck() {
           <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยดูบอท</h2><p>คัดลอกผลแล้วส่งมาได้ ผมช่วยดูว่าข้อความไหนลดได้ และเล่าให้ฟังก่อนว่าต้องทำอะไรบ้าง</p></div></div>
           <div className="ds-actions">
             <a className="ds-button" href={CONTACT}>ส่งผลมาคุย</a>
+            <a className="sc-link" href={serviceLink("line-check", "chatbot")}>ดูบริการทำแชตบอตและราคา</a>
           </div>
         </section>
 
