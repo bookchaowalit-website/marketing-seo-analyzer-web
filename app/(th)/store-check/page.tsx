@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { AnalyticsConsent } from "@/components/analytics-consent";
+import { SALES_EVENTS, trackSales } from "@/lib/analytics";
 import { Pill, type Tone } from "@/components/dashboard-shell";
 import { ThaiFoot, ThaiTop } from "@/components/thai-frame";
 import { CONTACT } from "@/lib/site";
@@ -41,6 +43,8 @@ export default function StoreCheck() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ report: StoreReport; sample: boolean; past: string } | null>(null);
+  // A finished check counts once per result (sales_demo_start), only when the visitor allowed analytics.
+  useEffect(() => { if (result && !result.sample) trackSales(SALES_EVENTS.check, "store-check"); }, [result]);
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   const [forgotten, setForgotten] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -87,6 +91,7 @@ export default function StoreCheck() {
     <div className="ds">
       <a className="ds-skip" href="#main">ข้ามไปเนื้อหา</a>
       <ThaiTop name="ตรวจร้านออนไลน์" />
+      <AnalyticsConsent page="store-check" />
       <main id="main" tabIndex={-1} className="ds-main">
         <div className="ds-head">
           <div>
@@ -206,7 +211,7 @@ function Result({ report, sample, past, heading, copied, onCopy }: { report: Sto
       <section className="ds-panel sc-noprint" aria-labelledby="help-heading">
         <div className="ds-panel-head"><div><h2 id="help-heading">อยากให้ช่วยหาสาเหตุและจัดลำดับ</h2><p>ผลนี้ดูจากหน้าเดียว คัดลอกผลแล้วส่งมาได้ ผมช่วยดูว่าควรแก้อะไรก่อน</p></div></div>
         <div className="ds-actions">
-          <a className="ds-button" href={CONTACT}>ส่งผลมาคุย</a>
+          <a className="ds-button" href={CONTACT} onClick={() => trackSales(SALES_EVENTS.contact, "store-check")}>ส่งผลมาคุย</a>
         </div>
       </section>
     </div>

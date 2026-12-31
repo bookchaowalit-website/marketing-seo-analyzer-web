@@ -82,3 +82,75 @@ describe("LINE bot check page", () => {
     expect(host.querySelector("textarea")?.value).toContain("34,720");
   });
 });
+
+describe("counting a finished check", () => {
+  const names = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)).event);
+
+  it("counts once, only for complete figures that are not the sample", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_synthetic_test_key");
+    document.cookie = "sales-analytics-consent=granted; Path=/";
+    try {
+      await press(host.querySelector(".lc-bar")!);
+      expect(names(fetchMock)).not.toContain("sales_demo_start");
+      await press(button("ล้างแล้วใส่ของร้านคุณ"));
+      await press(host.querySelector('input[value="bot"]')!);
+      await press(button("รู้ตัวเลขแล้ว"));
+      await press(host.querySelector(".lc-bar")!);
+      expect(names(fetchMock)).not.toContain("sales_demo_start");
+      type("known", "24,000");
+      type("known", "500");
+      await press(host.querySelector(".lc-bar")!);
+      expect(names(fetchMock).filter((name) => name === "sales_demo_start")).toHaveLength(1);
+      const body = JSON.stringify(fetchMock.mock.calls);
+      expect(body).not.toContain("24,000");
+      expect(body).not.toContain("24000");
+    } finally {
+      document.cookie = "sales-analytics-consent=; Max-Age=0; Path=/";
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("still counts a check made after Allow when an earlier one came before the choice", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_synthetic_test_key");
+    const checks = () => names(fetchMock).filter((name) => name === "sales_demo_start");
+    try {
+      await press(button("ล้างแล้วใส่ของร้านคุณ"));
+      await press(button("รู้ตัวเลขแล้ว"));
+      await press(host.querySelector('input[value="bot"]')!);
+      type("known", "500");
+      expect(fetchMock).not.toHaveBeenCalled();
+      document.cookie = "sales-analytics-consent=granted; Path=/";
+      type("known", "600");
+      expect(checks()).toHaveLength(1);
+      type("known", "abc");
+      await press(host.querySelector('input[value="bot"]')!);
+      await press(host.querySelector('input[value="manager"]')!);
+      type("known", "700");
+      expect(checks()).toHaveLength(1);
+    } finally {
+      document.cookie = "sales-analytics-consent=; Max-Age=0; Path=/";
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("does not count a wrong figure", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_synthetic_test_key");
+    document.cookie = "sales-analytics-consent=granted; Path=/";
+    try {
+      await press(button("ล้างแล้วใส่ของร้านคุณ"));
+      await press(button("รู้ตัวเลขแล้ว"));
+      type("known", "abc");
+      await press(host.querySelector('input[value="manager"]')!);
+      expect(names(fetchMock)).not.toContain("sales_demo_start");
+    } finally {
+      document.cookie = "sales-analytics-consent=; Max-Age=0; Path=/";
+      vi.unstubAllEnvs();
+    }
+  });
+});
