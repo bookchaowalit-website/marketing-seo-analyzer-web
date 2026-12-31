@@ -33,6 +33,8 @@ async function readRobots(origin: string, signal: AbortSignal, policy: Policy): 
 async function findSitemap(origin: string, signal: AbortSignal, policy: Policy): Promise<PageInput["sitemap"]> {
   try {
     const file = await safeFetch(new URL("/sitemap.xml", origin), { signal, maxBytes: 100_000, policy });
+    // A bot check answered instead of the file: we do not know, so the shop loses no points for it.
+    if (CHALLENGE.test(file.body.slice(0, 5000))) return "unknown";
     if (file.status === 200) return /<(?:\w+:)?(?:urlset|sitemapindex)\b/i.test(file.body) ? "found" : "missing";
     return file.status === 404 || file.status === 410 ? "missing" : "unknown";
   } catch {
