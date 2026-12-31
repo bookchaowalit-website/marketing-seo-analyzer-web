@@ -15,6 +15,8 @@ It is the free first step towards the LINE bot care service, and tests whether b
 **Answer bot demo** at `/bot-demo` lets a shop owner try what the paid answer bot job delivers before they buy. The shop is made up and
 says so. It matches questions to approved answers with no AI model, and has no contact link, so it can be sent inside a marketplace chat.
 
+**Profit per order** at `/profit-check` shows a marketplace seller the money left on one order, averaged over returns, and the largest cost.
+
 ## Who it is for
 
 A portfolio visitor who wants a quick sanity check of a page snapshot; and, for Store check, the owner of a Thai online shop with its own website who does not know what to fix first. It is the free first step towards the paid SEO work.
@@ -34,6 +36,7 @@ A portfolio visitor who wants a quick sanity check of a page snapshot; and, for 
 - Store check reads the HTML the server sends. Prices, reviews, buttons or tags added later by script can be reported as not found.
 - "Readable by AI" means the crawlers are not shut out and the text is in the HTML; it does not show whether an AI mentions the shop.
 - LINE bot check: an estimate from the visitor's own figures. It does not connect to a LINE account, it does not say a bot will stop working, and it is not from or approved by LINE.
+- Profit per order: an estimate from the visitor's own figures. It knows no marketplace's rates, assumes that returned goods can be sold again and the charge is given back, leaves out tax and fixed costs, and is not tax or accounting advice.
 - No portfolio-wide automated audits (removed from the portfolio card in the 2026-10 review).
 - The paste checks are regex-level string parsing of a snapshot, not a browser DOM: script-built content is invisible to them.
 - No ranking prediction, history or saved reports.
@@ -55,5 +58,6 @@ A portfolio visitor who wants a quick sanity check of a page snapshot; and, for 
 ## Boundaries
 
 - LINE bot check sends nothing out of the browser.
+- Profit per order neither sends nor stores what is typed.
 - Browser-only apart from two stateless routes: `/api/mcp`, which analyses only the HTML sent to it, and `/api/store-check`, which fetches the page asked for (public addresses only) and stores nothing.
 - A slow earlier Copy result can briefly replace the status of a newer Copy.

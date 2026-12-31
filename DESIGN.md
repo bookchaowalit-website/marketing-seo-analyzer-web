@@ -24,6 +24,6 @@ yellow, green and pink marker marks.
 
 ## Thai pages
 
-`/store-check`, `/line-check` and the 404 share `app/(th)/thai.css`: Noto Sans Thai beside Archivo, taller lines for vowels
+`/store-check`, `/line-check`, `/profit-check` and the 404 share `app/(th)/thai.css`: Noto Sans Thai beside Archivo, taller lines for vowels
 and tone marks, no letter spacing. The first screen of a tool shows a sample result, named as one, so a visitor sees what
-they get before typing. Every result ends with one filled button to a person.
+they get before typing; `/profit-check` opens empty instead, because an example charge would need a source. Every result ends with one filled button to a person.

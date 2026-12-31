@@ -118,6 +118,17 @@ tests already hold; it adds no new promise. A named test checks the main part of
   - `tests/home.test.tsx`: "says so when the clipboard refuses, and reset brings the sample back"
 - **Not caught by a test:** tabbing through each page with the keyboard only. Do it by hand before a release.
 
+### AC-13 Profit per order
+
+- **Given / when:** On `/profit-check` a visitor enters the sale amount, cost of goods, charge percent, ads, packing and shipping, and return rate.
+- **Then:** The money left per order and the largest cost are shown, also for a zero sale, a loss and a return rate of 100%. The page opens empty, names the fields that are empty or cannot be read, and neither sends nor stores a figure. It says it is not tax or accounting advice.
+- **Checked by:**
+  - `tests/profit-check.test.ts`: "takes every cost off a normal order and names the largest"
+  - `tests/profit-check.test.ts`: "loses only ads and shipping when every order comes back"
+  - `tests/profit-check-page.test.tsx`: "handles a zero sale, a loss and every order coming back"
+  - `tests/profit-check-page.test.tsx`: "names what is missing and what it cannot read"
+  - `tests/profit-check-page.test.tsx`: "neither sends nor stores what is typed"
+
 ## Done when
 
 1. `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass, and so does CI on the pull request.
