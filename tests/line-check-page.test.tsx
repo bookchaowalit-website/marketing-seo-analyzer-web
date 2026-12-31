@@ -112,7 +112,7 @@ describe("counting a finished check", () => {
     }
   });
 
-  it("still counts a check made after Allow when an earlier one came before the choice, and none with a wrong figure", async () => {
+  it("still counts a check made after Allow when an earlier one came before the choice", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_synthetic_test_key");
@@ -124,12 +124,30 @@ describe("counting a finished check", () => {
       type("known", "500");
       expect(fetchMock).not.toHaveBeenCalled();
       document.cookie = "sales-analytics-consent=granted; Path=/";
+      type("known", "600");
+      expect(checks()).toHaveLength(1);
       type("known", "abc");
       await press(host.querySelector('input[value="bot"]')!);
       await press(host.querySelector('input[value="manager"]')!);
-      expect(checks()).toHaveLength(0);
       type("known", "700");
       expect(checks()).toHaveLength(1);
+    } finally {
+      document.cookie = "sales-analytics-consent=; Max-Age=0; Path=/";
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("does not count a wrong figure", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_synthetic_test_key");
+    document.cookie = "sales-analytics-consent=granted; Path=/";
+    try {
+      await press(button("ล้างแล้วใส่ของร้านคุณ"));
+      await press(button("รู้ตัวเลขแล้ว"));
+      type("known", "abc");
+      await press(host.querySelector('input[value="manager"]')!);
+      expect(names(fetchMock)).not.toContain("sales_demo_start");
     } finally {
       document.cookie = "sales-analytics-consent=; Max-Age=0; Path=/";
       vi.unstubAllEnvs();

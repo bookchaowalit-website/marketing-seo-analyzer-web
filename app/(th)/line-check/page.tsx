@@ -37,7 +37,7 @@ export default function LineCheck() {
   useEffect(() => {
     if (!finished || checked.current) return;
     checked.current = trackSales(SALES_EVENTS.check, "line-check");
-  }, [finished]);
+  }, [finished, answers]);
   const todo = steps(result);
 
   const change = (next: Answers, stillSample = untouched) => {
