@@ -1,0 +1,65 @@
+{
+  "$comment": "The shape that callers of /api/mcp and /api/store-check rely on. A change here is a change for them.",
+  "$id": "seo-analyzer",
+  "$defs": {
+    "id": { "type": ["number", "string", "null"] },
+    "seoReport": {
+      "type": "object", "required": ["score", "checks"], "additionalProperties": false,
+      "properties": {
+        "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "checks": { "type": "array", "minItems": 8, "maxItems": 8, "items": {
+          "type": "object", "required": ["name", "ok", "applicable", "detail"], "additionalProperties": false,
+          "properties": { "name": { "type": "string" }, "ok": { "type": "boolean" }, "applicable": { "type": "boolean" }, "detail": { "type": "string" }, "tip": { "type": "string" } }
+        } }
+      }
+    },
+    "initialize": {
+      "type": "object", "required": ["jsonrpc", "id", "result"], "additionalProperties": false,
+      "properties": { "jsonrpc": { "const": "2.0" }, "id": { "$ref": "#/$defs/id" }, "result": {
+        "type": "object", "required": ["protocolVersion", "capabilities", "serverInfo"],
+        "properties": { "protocolVersion": { "const": "2024-11-05" }, "capabilities": { "type": "object", "required": ["tools"] }, "serverInfo": { "type": "object", "required": ["name", "version"], "properties": { "name": { "type": "string" }, "version": { "type": "string" } } } }
+      } }
+    },
+    "toolList": {
+      "type": "object", "required": ["jsonrpc", "id", "result"], "additionalProperties": false,
+      "properties": { "jsonrpc": { "const": "2.0" }, "id": { "$ref": "#/$defs/id" }, "result": {
+        "type": "object", "required": ["tools"], "properties": { "tools": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": { "type": "object", "required": ["name", "description", "inputSchema"], "properties": { "name": { "enum": ["analyze_html", "get_sample"] }, "description": { "type": "string" }, "inputSchema": { "type": "object", "required": ["type", "properties"] } } }
+        } }
+      } }
+    },
+    "analyzeResult": {
+      "type": "object", "required": ["jsonrpc", "id", "result"], "additionalProperties": false,
+      "properties": { "jsonrpc": { "const": "2.0" }, "id": { "$ref": "#/$defs/id" }, "result": { "$ref": "#/$defs/seoReport" } }
+    },
+    "sampleResult": {
+      "type": "object", "required": ["jsonrpc", "id", "result"], "additionalProperties": false,
+      "properties": { "jsonrpc": { "const": "2.0" }, "id": { "$ref": "#/$defs/id" }, "result": {
+        "type": "object", "required": ["html", "report"], "additionalProperties": false, "properties": { "html": { "type": "string" }, "report": { "$ref": "#/$defs/seoReport" } }
+      } }
+    },
+    "rpcError": {
+      "type": "object", "required": ["jsonrpc", "id", "error"], "additionalProperties": false,
+      "properties": { "jsonrpc": { "const": "2.0" }, "id": { "$ref": "#/$defs/id" }, "error": {
+        "type": "object", "required": ["code", "message"], "additionalProperties": false, "properties": { "code": { "enum": [-32700, -32601, -32602] }, "message": { "type": "string" } }
+      } }
+    },
+    "storeResult": {
+      "type": "object", "required": ["report"], "additionalProperties": false,
+      "properties": { "report": {
+        "type": "object", "required": ["url", "score", "groups", "items", "top", "truncated", "more"], "additionalProperties": false,
+        "properties": {
+          "url": { "type": "string" }, "score": { "type": "integer", "minimum": 0, "maximum": 100 }, "truncated": { "type": "boolean" },
+          "top": { "type": "array", "items": { "type": "string" } }, "more": { "type": "array", "items": { "type": "string" } },
+          "groups": { "type": "array", "items": { "type": "object", "required": ["id", "name", "score"], "additionalProperties": false, "properties": { "id": { "enum": ["found", "ai", "buy", "measure"] }, "name": { "type": "string" }, "score": { "type": ["integer", "null"] } } } },
+          "items": { "type": "array", "minItems": 1, "items": {
+            "type": "object", "required": ["id", "group", "name", "state", "weight", "detail", "why", "fix"], "additionalProperties": false,
+            "properties": { "id": { "type": "string" }, "group": { "enum": ["found", "ai", "buy", "measure"] }, "name": { "type": "string" }, "state": { "enum": ["pass", "warn", "fail", "na"] }, "weight": { "type": "number" }, "detail": { "type": "string" }, "why": { "type": "string" }, "fix": { "type": "string" } }
+          } }
+        }
+      } }
+    },
+    "storeError": { "type": "object", "required": ["error"], "additionalProperties": false, "properties": { "error": { "type": "string", "minLength": 1 } } }
+  }
+}
